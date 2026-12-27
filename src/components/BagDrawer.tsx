@@ -129,7 +129,7 @@ export function BagDrawer({
               </div>
               <p className="mt-4 text-sm font-medium text-[#111111]">Tu bolsa está vacía</p>
               <p className="mt-1 max-w-[26ch] text-sm text-[#6E6E73]">
-                Selecciona AirPods Pro 3, Wallet MagSafe o Cables C-Lightning para añadirlos aquí.
+                Selecciona cualquier producto del catálogo para añadirlo aquí.
               </p>
             </div>
           ) : (

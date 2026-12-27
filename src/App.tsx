@@ -7,6 +7,7 @@ import {
   Headphones,
   Home,
   Phone,
+  Plug,
   Plus,
   ShoppingBag,
   Wallet,
@@ -31,7 +32,7 @@ import { LegalModal, type LegalTab } from './components/LegalModal';
 import { trackEvent } from './utils/analytics';
 
 const BAG_STORAGE_KEY = 'minimal_catalog_bag_v3';
-const BASE_TITLE = 'AirPods Pro 3, Wallet MagSafe y Cables C-Lightning';
+const BASE_TITLE = 'Catálogo';
 
 type FilterValue = 'todos' | ProductId;
 
@@ -39,7 +40,9 @@ const FILTER_TABS: { value: FilterValue; label: string }[] = [
   { value: 'todos', label: 'Todos' },
   { value: 'airpods-pro-3', label: 'AirPods Pro 3' },
   { value: 'wallet-magsafe', label: 'Wallet MagSafe' },
-  { value: 'cables-c-lightning', label: 'Cables C-Lightning' },
+  { value: 'cables-c-lightning', label: 'C-Lightning' },
+  { value: 'cable-mallado-60w', label: 'Cable 60W' },
+  { value: 'adaptador-20w', label: 'Adaptador 20W' },
 ];
 
 function MinimalMark() {
@@ -88,6 +91,8 @@ export default function App() {
     'airpods-pro-3': PRODUCTS[0].options[0].id,
     'wallet-magsafe': PRODUCTS[1].options[0].id,
     'cables-c-lightning': PRODUCTS[2].options[0].id,
+    'cable-mallado-60w': PRODUCTS[3].options[0].id,
+    'adaptador-20w': PRODUCTS[4].options[0].id,
   });
   const [detailProduct, setDetailProduct] = useState<ProductItem | null>(null);
   const [isBagOpen, setIsBagOpen] = useState(false);
@@ -144,6 +149,8 @@ export default function App() {
       'airpods-pro-3',
       'wallet-magsafe',
       'cables-c-lightning',
+      'cable-mallado-60w',
+      'adaptador-20w',
     ];
     const observer = new IntersectionObserver(
       (entries) => {
@@ -275,7 +282,7 @@ export default function App() {
           {/* Zone 2: Clean single-line product links (Desktop) */}
           <nav
             aria-label="Navegación principal"
-            className="hidden items-center gap-8 md:flex"
+            className="hidden items-center gap-5 md:flex lg:gap-7"
           >
             <a
               href="#inicio"
@@ -297,7 +304,7 @@ export default function App() {
                     : 'border-transparent text-[#6E6E73] hover:border-black/25 hover:text-[#111111]'
                 }`}
               >
-                {product.title}
+                {product.navLabel}
               </a>
             ))}
           </nav>
@@ -332,12 +339,12 @@ export default function App() {
               <div className="max-w-2xl">
                 <h1
                   className="text-balance font-semibold tracking-[-0.03em] text-[#111111]"
-                  style={{ fontSize: 'clamp(2.05rem, 4vw, 3.5rem)', lineHeight: 1.08 }}
+                  style={{ fontSize: 'clamp(2.25rem, 4.5vw, 3.75rem)', lineHeight: 1.06 }}
                 >
-                  AirPods Pro 3, Wallet MagSafe y Cables C-Lightning.
+                  Catálogo
                 </h1>
                 <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[#6E6E73] md:mt-5 md:text-base">
-                  Productos sellados y certificados con diseño limpio, simple y elegante.
+                  AirPods Pro 3, Wallet MagSafe, Cables y Adaptador de 20W. Productos sellados y certificados.
                 </p>
               </div>
 
@@ -359,15 +366,17 @@ export default function App() {
               </div>
             </div>
 
-            {/* Real 3-product photographic triptych */}
-            <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 md:mt-12 md:gap-5">
-              {HERO_SHOWCASE.map((item) => (
+            {/* Real 5-product photographic showcase */}
+            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 md:mt-12 lg:grid-cols-5 lg:gap-4">
+              {HERO_SHOWCASE.map((item, index) => (
                 <a
                   key={item.productId}
                   href={`#${item.productId}`}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${item.bgClass}`}
+                  className={`group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${item.bgClass} ${
+                    index === HERO_SHOWCASE.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                  }`}
                 >
-                  <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[4/3]">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden">
                     <div
                       className={`absolute inset-0 transition-opacity duration-300 ease-out ${
                         item.hoverSrc ? 'md:group-hover:opacity-0' : ''
@@ -676,12 +685,21 @@ export default function App() {
                                       [product.id]: opt.id,
                                     }))
                                   }
-                                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${
                                     selected
                                       ? 'bg-[#111111] text-white'
                                       : 'bg-[#F5F5F7] text-[#111111] hover:bg-[#EAEAEF]'
                                   }`}
                                 >
+                                  {opt.swatchHex && (
+                                    <span
+                                      className={`h-3 w-3 rounded-full border ${
+                                        selected ? 'border-white/50' : 'border-black/15'
+                                      }`}
+                                      style={{ backgroundColor: opt.swatchHex }}
+                                      aria-hidden="true"
+                                    />
+                                  )}
                                   <span>{opt.label}</span>
                                 </button>
                               );
@@ -801,7 +819,7 @@ export default function App() {
         aria-label="Navegación móvil"
         className="pb-safe fixed right-0 bottom-0 left-0 z-40 border-t border-black/[0.08] bg-white/92 backdrop-blur-md md:hidden"
       >
-        <div className="grid h-14 grid-cols-4 items-center">
+        <div className="grid h-14 grid-cols-5 items-center">
           <a
             href="#inicio"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
@@ -832,7 +850,7 @@ export default function App() {
               aria-hidden="true"
             />
             <span className="text-[10px] font-medium whitespace-nowrap leading-none">
-              AirPods Pro 3
+              AirPods
             </span>
           </a>
 
@@ -849,24 +867,45 @@ export default function App() {
               aria-hidden="true"
             />
             <span className="text-[10px] font-medium whitespace-nowrap leading-none">
-              Wallet MagSafe
+              Wallet
             </span>
           </a>
 
           <a
             href="#cables-c-lightning"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeNav === 'cables-c-lightning' ? 'text-[#111111]' : 'text-[#6E6E73]'
+              activeNav === 'cables-c-lightning' || activeNav === 'cable-mallado-60w'
+                ? 'text-[#111111]'
+                : 'text-[#6E6E73]'
             }`}
           >
             <Cable
               className={`h-[18px] w-[18px] ${
-                activeNav === 'cables-c-lightning' ? 'stroke-[2.2]' : 'stroke-[1.6]'
+                activeNav === 'cables-c-lightning' || activeNav === 'cable-mallado-60w'
+                  ? 'stroke-[2.2]'
+                  : 'stroke-[1.6]'
               }`}
               aria-hidden="true"
             />
             <span className="text-[10px] font-medium whitespace-nowrap leading-none">
               Cables
+            </span>
+          </a>
+
+          <a
+            href="#adaptador-20w"
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
+              activeNav === 'adaptador-20w' ? 'text-[#111111]' : 'text-[#6E6E73]'
+            }`}
+          >
+            <Plug
+              className={`h-[18px] w-[18px] ${
+                activeNav === 'adaptador-20w' ? 'stroke-[2.2]' : 'stroke-[1.6]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="text-[10px] font-medium whitespace-nowrap leading-none">
+              20W
             </span>
           </a>
         </div>

@@ -164,7 +164,7 @@ export function LegalModal({
                 Condiciones de compra y devoluciones
               </h2>
               <p>
-                Los precios mostrados corresponden a cada artículo en dólares estadounidenses: <strong>AirPods Pro 3 ($20)</strong>, <strong>Wallet MagSafe ($5)</strong> y <strong>Cables C-Lightning ($5)</strong>.
+                Los precios mostrados corresponden a cada artículo en dólares estadounidenses: <strong>AirPods Pro 3 ($20)</strong>, <strong>Wallet MagSafe ($5)</strong>, <strong>Cables C-Lightning ($5)</strong>, <strong>Cable mallado 60W ($5)</strong> y <strong>Adaptador de 20W ($6)</strong>.
               </p>
               <p>
                 Esta web funciona como catálogo informativo sin cobros automáticos. La disponibilidad, método de pago y punto o modalidad de entrega se confirman directamente por WhatsApp antes de pagar.

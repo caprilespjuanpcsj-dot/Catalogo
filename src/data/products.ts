@@ -1,4 +1,9 @@
-export type ProductId = 'airpods-pro-3' | 'wallet-magsafe' | 'cables-c-lightning';
+export type ProductId =
+  | 'airpods-pro-3'
+  | 'wallet-magsafe'
+  | 'cables-c-lightning'
+  | 'cable-mallado-60w'
+  | 'adaptador-20w';
 
 export interface ProductOption {
   id: string;
@@ -128,6 +133,24 @@ export const HERO_SHOWCASE: {
     hoverAlt: 'Caja sellada del cable USB-C a Lightning de 1 m',
     hoverFit: 'cover',
   },
+  {
+    productId: 'cable-mallado-60w',
+    title: 'Cable mallado 60W',
+    price: 5,
+    src: '/assets/aistudio/fe04f90a-701c-446c-a9cb-b48904564f8b_c11ecf2a.png',
+    alt: 'Cable mallado USB-C de 60W en colores blanco y naranja en caja sellada',
+    fit: 'contain',
+    bgClass: 'bg-[#F6F6F6]',
+  },
+  {
+    productId: 'adaptador-20w',
+    title: 'Adaptador de 20W',
+    price: 6,
+    src: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
+    alt: 'Adaptador de corriente USB-C de 20W en caja sellada',
+    fit: 'contain',
+    bgClass: 'bg-[#F2F2F2]',
+  },
 ];
 
 export const PRODUCTS: ProductItem[] = [
@@ -250,7 +273,7 @@ export const PRODUCTS: ProductItem[] = [
   {
     id: 'cables-c-lightning',
     title: 'Cables C-Lightning',
-    navLabel: 'Cables',
+    navLabel: 'C-Lightning',
     price: 5,
     subtitleMeta: 'Certificado 1.1 · Carga rápida 20W',
     summary: 'Cable de iPhone sellado con carga rápida de 20W que cuida la batería.',
@@ -302,6 +325,96 @@ export const PRODUCTS: ProductItem[] = [
       { label: 'Potencia', value: 'Carga rápida certificada 20W' },
       { label: 'Longitud', value: '1 metro' },
       { label: 'Protección', value: 'No calienta ni afecta la batería' },
+    ],
+  },
+  {
+    id: 'cable-mallado-60w',
+    title: 'Cable mallado 60W',
+    navLabel: 'Cable 60W',
+    price: 5,
+    subtitleMeta: 'Certificado 1.1 · Carga rápida 60W',
+    summary: 'Cable mallado de 1 m con carga rápida de 60W que cuida la batería.',
+    description:
+      'Cable de iPhone trenzado de 1 metro en empaque sellado con certificaciones de caja. Ofrece carga rápida certificada de 60W estable: no calienta el equipo ni disminuye el porcentaje de salud de la batería.',
+    primaryImage: '/assets/aistudio/fe04f90a-701c-446c-a9cb-b48904564f8b_c11ecf2a.png',
+    primaryFit: 'contain',
+    primaryBgClass: 'bg-[#F6F6F6]',
+    editorialImage: '/assets/aistudio/fe04f90a-701c-446c-a9cb-b48904564f8b_c11ecf2a.png',
+    editorialFit: 'contain',
+    editorialBgClass: 'bg-[#F6F6F6]',
+    gallery: [
+      {
+        src: '/assets/aistudio/fe04f90a-701c-446c-a9cb-b48904564f8b_c11ecf2a.png',
+        alt: 'Cable mallado USB-C de 60W de 1 metro en colores blanco y naranja en cajas selladas',
+        fit: 'contain',
+        bgClass: 'bg-[#F6F6F6]',
+      },
+    ],
+    options: [
+      {
+        id: 'blanco',
+        label: 'Blanco',
+        swatchHex: '#F3F3F5',
+      },
+      {
+        id: 'naranja',
+        label: 'Naranja',
+        swatchHex: '#D95D14',
+      },
+    ],
+    checklist: [
+      'Cable de iPhone (certificado 1.1)',
+      'Carga rápida certificada 60W',
+      'Producto sellado',
+      'Certificaciones de caja',
+      'No calienta ni disminuye % de batería',
+    ],
+    highlights: [
+      { label: 'Potencia', value: 'Carga rápida certificada 60W' },
+      { label: 'Longitud', value: '1 metro' },
+      { label: 'Protección', value: 'No calienta ni afecta la batería' },
+    ],
+  },
+  {
+    id: 'adaptador-20w',
+    title: 'Adaptador de 20W',
+    navLabel: 'Adaptador 20W',
+    price: 6,
+    subtitleMeta: 'Certificado · Carga rápida 20W',
+    summary: 'Cargador de pared de 20W sellado con carga rápida certificada.',
+    description:
+      'Adaptador USB-C de 20W en empaque sellado con certificaciones de caja. Diseñado para ofrecer carga rápida y estable en cualquier toma.',
+    primaryImage: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
+    primaryFit: 'contain',
+    primaryBgClass: 'bg-[#F2F2F2]',
+    editorialImage: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
+    editorialFit: 'contain',
+    editorialBgClass: 'bg-[#F2F2F2]',
+    gallery: [
+      {
+        src: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
+        alt: 'Adaptador de corriente USB-C de 20W blanco en caja sellada',
+        fit: 'contain',
+        bgClass: 'bg-[#F2F2F2]',
+      },
+    ],
+    options: [
+      {
+        id: 'blanco',
+        label: 'Blanco',
+        swatchHex: '#F3F3F5',
+      },
+    ],
+    checklist: [
+      'Cargadores 20W (certificados)',
+      'Carga rápida certificada 20W',
+      'Producto sellado',
+      'Certificaciones de caja',
+    ],
+    highlights: [
+      { label: 'Potencia', value: 'Carga rápida certificada 20W' },
+      { label: 'Presentación', value: 'Producto sellado' },
+      { label: 'Respaldo', value: 'Certificaciones de caja' },
     ],
   },
 ];
