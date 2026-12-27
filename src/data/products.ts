@@ -1,0 +1,307 @@
+export type ProductId = 'airpods-pro-3' | 'wallet-magsafe' | 'cables-c-lightning';
+
+export interface ProductOption {
+  id: string;
+  label: string;
+  swatchHex?: string;
+}
+
+export interface ProductGalleryImage {
+  src: string;
+  alt: string;
+  fit: 'contain' | 'cover';
+  bgClass?: string;
+}
+
+export interface ProductItem {
+  id: ProductId;
+  title: string;
+  navLabel: string;
+  price: number;
+  subtitleMeta: string;
+  summary: string;
+  description: string;
+  primaryImage: string;
+  primaryFit: 'contain' | 'cover';
+  primaryBgClass: string;
+  hoverImage?: string;
+  hoverFit?: 'contain' | 'cover';
+  hoverBgClass?: string;
+  editorialImage: string;
+  editorialFit: 'contain' | 'cover';
+  editorialBgClass: string;
+  editorialHoverImage?: string;
+  editorialHoverFit?: 'contain' | 'cover';
+  editorialHoverBgClass?: string;
+  gallery: ProductGalleryImage[];
+  options: ProductOption[];
+  checklist: string[];
+  highlights: {
+    label: string;
+    value: string;
+  }[];
+}
+
+// Número de WhatsApp en formato internacional sin "+" ni espacios ni "0" inicial
+export const WHATSAPP_NUMBER = '584243640844';
+export const WHATSAPP_DISPLAY = '+58 424-3640844';
+
+export function formatPrice(amount: number): string {
+  return `$${amount}`;
+}
+
+export function buildWhatsAppUrl(message: string): string {
+  const cleanNumber = WHATSAPP_NUMBER.replace(/\D/g, '');
+  const encodedText = encodeURIComponent(message);
+  if (cleanNumber) {
+    return `https://wa.me/${cleanNumber}?text=${encodedText}`;
+  }
+  return `https://wa.me/?text=${encodedText}`;
+}
+
+export const WHATSAPP_EMPTY_MESSAGE = 'Hola, quiero más información.';
+
+export function buildBagWhatsAppUrl(
+  items: {
+    title: string;
+    optionLabel: string;
+    price: number;
+    quantity: number;
+  }[]
+): string {
+  if (items.length === 0) {
+    return buildWhatsAppUrl(WHATSAPP_EMPTY_MESSAGE);
+  }
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const lines = items.map(
+    (item) =>
+      `${item.quantity} × ${item.title} (${item.optionLabel}) — ${formatPrice(item.price * item.quantity)}`
+  );
+  return buildWhatsAppUrl(`Hola, quiero hacer este pedido:\n${lines.join('\n')}\nTotal: ${formatPrice(total)}`);
+}
+
+export const HERO_SHOWCASE: {
+  productId: ProductId;
+  title: string;
+  price: number;
+  src: string;
+  alt: string;
+  fit: 'contain' | 'cover';
+  bgClass: string;
+  hoverSrc?: string;
+  hoverAlt?: string;
+  hoverFit?: 'contain' | 'cover';
+}[] = [
+  {
+    productId: 'airpods-pro-3',
+    title: 'AirPods Pro 3',
+    price: 20,
+    src: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
+    alt: 'AirPods Pro 3 en caja totalmente sellada',
+    fit: 'contain',
+    bgClass: 'bg-[#FAFAFB]',
+    hoverSrc: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+    hoverAlt: 'Foto real de caja sellada de AirPods Pro 3 en mano',
+    hoverFit: 'cover',
+  },
+  {
+    productId: 'wallet-magsafe',
+    title: 'Wallet MagSafe',
+    price: 5,
+    src: '/assets/aistudio/photo_2026-12-18_11-44-10_2f8a47fc.jpg',
+    alt: 'Wallet MagSafe en color azul acoplada',
+    fit: 'contain',
+    bgClass: 'bg-[#F8F8FA]',
+    hoverSrc: '/assets/aistudio/photo_2026-12-25_02-12-14_b46d0617.jpg',
+    hoverAlt: 'Foto real de Wallet MagSafe color azul en mano',
+    hoverFit: 'cover',
+  },
+  {
+    productId: 'cables-c-lightning',
+    title: 'Cables C-Lightning',
+    price: 5,
+    src: '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
+    alt: 'Cable USB-C a Lightning de 1 metro en caja con cable blanco',
+    fit: 'contain',
+    bgClass: 'bg-[#FFFFFF]',
+    hoverSrc: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+    hoverAlt: 'Caja sellada del cable USB-C a Lightning de 1 m',
+    hoverFit: 'cover',
+  },
+];
+
+export const PRODUCTS: ProductItem[] = [
+  {
+    id: 'airpods-pro-3',
+    title: 'AirPods Pro 3',
+    navLabel: 'AirPods Pro 3',
+    price: 20,
+    subtitleMeta: 'Totalmente sellados · Cancelación de ruido',
+    summary: 'Sonido de alta calidad con kit de gomitas incluido y caja totalmente sellada.',
+    description:
+      'Audífonos inalámbricos en empaque totalmente sellado, certificados y listos para estrenar. Incluyen kit de gomitas en varios tamaños para un ajuste cómodo y cancelación de ruido efectiva.',
+    primaryImage: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
+    primaryFit: 'contain',
+    primaryBgClass: 'bg-[#FAFAFB]',
+    hoverImage: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+    hoverFit: 'cover',
+    hoverBgClass: 'bg-[#141416]',
+    editorialImage: '/assets/aistudio/photo_2026-12-18_12-12-17_b6e4ad9e.jpg',
+    editorialFit: 'contain',
+    editorialBgClass: 'bg-[#ECEEF0]',
+    editorialHoverImage: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+    editorialHoverFit: 'cover',
+    editorialHoverBgClass: 'bg-[#141416]',
+    gallery: [
+      {
+        src: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
+        alt: 'Caja sellada de AirPods Pro 3',
+        fit: 'contain',
+        bgClass: 'bg-[#FAFAFB]',
+      },
+      {
+        src: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+        alt: 'Foto real en mano de la caja sellada de AirPods Pro 3',
+        fit: 'cover',
+        bgClass: 'bg-[#141416]',
+      },
+      {
+        src: '/assets/aistudio/photo_2026-12-18_12-12-17_b6e4ad9e.jpg',
+        alt: 'AirPods Pro 3 con estuche de carga, kit de gomitas S, M y L y caja sellada',
+        fit: 'contain',
+        bgClass: 'bg-[#ECEEF0]',
+      },
+    ],
+    options: [
+      {
+        id: 'blanco',
+        label: 'Blanco',
+        swatchHex: '#F3F3F5',
+      },
+    ],
+    checklist: [
+      'Totalmente sellados',
+      'Kit de gomitas',
+      'Cancelación de ruido',
+      'Sonido de alta calidad',
+      'Certificados',
+    ],
+    highlights: [
+      { label: 'Presentación', value: 'Empaque totalmente sellado' },
+      { label: 'Accesorios', value: 'Kit de gomitas (S, M, L)' },
+      { label: 'Audio', value: 'Cancelación de ruido y alta calidad' },
+    ],
+  },
+  {
+    id: 'wallet-magsafe',
+    title: 'Wallet MagSafe',
+    navLabel: 'Wallet MagSafe',
+    price: 5,
+    subtitleMeta: 'Color azul · Fijación magnética',
+    summary: 'Tarjetero magnético en color azul profundo con perfil delgado y ajuste firme.',
+    description:
+      'Diseño minimalista en tono azul marino con imanes integrados de alineación segura. Ideal para llevar tus tarjetas esenciales con estilo, costuras reforzadas y acceso rápido en un solo movimiento.',
+    primaryImage: '/assets/aistudio/photo_2026-12-18_11-44-10_2f8a47fc.jpg',
+    primaryFit: 'contain',
+    primaryBgClass: 'bg-[#F7F7F9]',
+    hoverImage: '/assets/aistudio/photo_2026-12-25_02-12-14_b46d0617.jpg',
+    hoverFit: 'cover',
+    hoverBgClass: 'bg-[#2C2C2E]',
+    editorialImage: '/assets/aistudio/photo_2026-12-18_11-44-10_2f8a47fc.jpg',
+    editorialFit: 'contain',
+    editorialBgClass: 'bg-[#F7F7F9]',
+    editorialHoverImage: '/assets/aistudio/photo_2026-12-25_02-12-14_b46d0617.jpg',
+    editorialHoverFit: 'cover',
+    editorialHoverBgClass: 'bg-[#2C2C2E]',
+    gallery: [
+      {
+        src: '/assets/aistudio/photo_2026-12-18_11-44-10_2f8a47fc.jpg',
+        alt: 'Wallet MagSafe en color azul profundo acoplada al equipo',
+        fit: 'contain',
+        bgClass: 'bg-[#F7F7F9]',
+      },
+      {
+        src: '/assets/aistudio/photo_2026-12-25_02-12-14_b46d0617.jpg',
+        alt: 'Foto real en mano de Wallet MagSafe en color azul con tarjeta',
+        fit: 'cover',
+        bgClass: 'bg-[#2C2C2E]',
+      },
+    ],
+    options: [
+      {
+        id: 'azul',
+        label: 'Azul',
+        swatchHex: '#1F314D',
+      },
+    ],
+    checklist: [
+      'Color azul profundo con acabado liso',
+      'Imanes de alta fijación integrados',
+      'Capacidad de hasta 3 tarjetas',
+      'Costuras perimetrales reforzadas',
+      'Perfil ultradelgado y acceso fácil',
+    ],
+    highlights: [
+      { label: 'Color', value: 'Azul' },
+      { label: 'Capacidad', value: 'Hasta 3 tarjetas' },
+      { label: 'Fijación', value: 'Magnética de alineación firme' },
+    ],
+  },
+  {
+    id: 'cables-c-lightning',
+    title: 'Cables C-Lightning',
+    navLabel: 'Cables',
+    price: 5,
+    subtitleMeta: 'Certificado 1.1 · Carga rápida 20W',
+    summary: 'Cable de iPhone sellado con carga rápida de 20W que cuida la batería.',
+    description:
+      'Cable USB-C a Lightning de 1 metro, producto sellado con certificaciones de caja. Ofrece carga rápida certificada de 20W estable: no calienta el equipo ni disminuye el porcentaje de salud de la batería.',
+    primaryImage:
+      '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
+    primaryFit: 'contain',
+    primaryBgClass: 'bg-[#FFFFFF]',
+    hoverImage: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+    hoverFit: 'cover',
+    hoverBgClass: 'bg-[#EAE6E0]',
+    editorialImage: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+    editorialFit: 'cover',
+    editorialBgClass: 'bg-[#EAE6E0]',
+    editorialHoverImage:
+      '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
+    editorialHoverFit: 'contain',
+    editorialHoverBgClass: 'bg-[#FFFFFF]',
+    gallery: [
+      {
+        src: '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
+        alt: 'Cable USB-C a Lightning de 1 m junto a su caja',
+        fit: 'contain',
+        bgClass: 'bg-[#FFFFFF]',
+      },
+      {
+        src: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+        alt: 'Caja sellada del cable USB-C a Lightning de 1 m',
+        fit: 'cover',
+        bgClass: 'bg-[#EAE6E0]',
+      },
+    ],
+    options: [
+      {
+        id: '1m-blanco',
+        label: '1 m · Blanco',
+        swatchHex: '#F3F3F5',
+      },
+    ],
+    checklist: [
+      'Cable de iPhone (certificado 1.1)',
+      'Carga rápida certificada 20W',
+      'Producto sellado',
+      'Certificaciones de caja',
+      'No calienta ni disminuye % de batería',
+    ],
+    highlights: [
+      { label: 'Potencia', value: 'Carga rápida certificada 20W' },
+      { label: 'Longitud', value: '1 metro' },
+      { label: 'Protección', value: 'No calienta ni afecta la batería' },
+    ],
+  },
+];
