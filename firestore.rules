@@ -1,0 +1,283 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny everything not explicitly allowed below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Zero-Trust Primitives ---
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 2
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email == 'caprilespjuanp.csj@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidImageUrl(url) {
+      return url is string
+        && url.size() >= 4
+        && url.size() <= 500
+        && (
+          url.matches('^/assets/[a-zA-Z0-9_./%\\-]+$')
+          || url.matches('^https://[^\\s<>"\']+$')
+        );
+    }
+
+    // --- Validation Blueprints (anti-update-gap & shadow-field prevention) ---
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'navLabel',
+          'price',
+          'subtitleMeta',
+          'summary',
+          'description',
+          'primaryImage',
+          'primaryFit',
+          'primaryBgClass',
+          'checklist',
+          'options',
+          'highlights',
+          'sortOrder',
+          'active',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'navLabel',
+          'price',
+          'subtitleMeta',
+          'summary',
+          'description',
+          'primaryImage',
+          'primaryFit',
+          'primaryBgClass',
+          'checklist',
+          'options',
+          'highlights',
+          'sortOrder',
+          'active',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80 && data.title.matches('^[^<>]+$')
+        && data.navLabel is string && data.navLabel.size() >= 2 && data.navLabel.size() <= 32 && data.navLabel.matches('^[^<>]+$')
+        && data.price is number && data.price > 0 && data.price <= 100000
+        && data.subtitleMeta is string && data.subtitleMeta.size() >= 2 && data.subtitleMeta.size() <= 120 && data.subtitleMeta.matches('^[^<>]+$')
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 220 && data.summary.matches('^[^<>]+$')
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 1000 && data.description.matches('^[^<>]+$')
+        && isValidImageUrl(data.primaryImage)
+        && data.primaryFit is string && data.primaryFit in ['contain', 'cover']
+        && data.primaryBgClass is string
+        && data.primaryBgClass.size() >= 3
+        && data.primaryBgClass.size() <= 40
+        && data.primaryBgClass.matches('^bg-\\[[#a-zA-Z0-9]+\\]$|^bg-[a-zA-Z0-9\\-/]+$')
+        && data.checklist is list
+        && data.checklist.size() <= 12
+        && (data.checklist.size() == 0 || data.checklist[0] is string)
+        && data.options is list
+        && data.options.size() >= 1
+        && data.options.size() <= 10
+        && data.options[0] is map
+        && data.highlights is list
+        && data.highlights.size() <= 8
+        && (data.highlights.size() == 0 || data.highlights[0] is map)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'userId',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'customerAddress',
+          'notes',
+          'items',
+          'totalAmount',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'customerName',
+          'customerEmail',
+          'customerPhone',
+          'customerAddress',
+          'notes',
+          'items',
+          'totalAmount',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.customerName is string
+        && data.customerName.size() >= 2
+        && data.customerName.size() <= 100
+        && data.customerName.matches('^[^<>]+$')
+        && data.customerEmail is string
+        && data.customerEmail.size() >= 5
+        && data.customerEmail.size() <= 120
+        && data.customerEmail.matches('^[^\\s@<>"\']+@[^\\s@<>"\']+\\.[^\\s@<>"\']+$')
+        && data.customerPhone is string
+        && data.customerPhone.size() >= 7
+        && data.customerPhone.size() <= 25
+        && data.customerPhone.matches('^[0-9+()\\-\\s]{7,25}$')
+        && data.customerAddress is string
+        && data.customerAddress.size() >= 5
+        && data.customerAddress.size() <= 240
+        && data.customerAddress.matches('^[^<>]+$')
+        && data.notes is string
+        && data.notes.size() <= 400
+        && data.notes.matches('^[^<>]*$')
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 20
+        && data.items[0] is map
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 1000000
+        && data.status is string && data.status in ['pendiente', 'confirmado', 'entregado', 'cancelado']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection 1: Public Catalog Products (Admin-only Writes) ---
+    match /products/{productId} {
+      // Visitors read only active products; verified admins can read active & inactive.
+      allow get: if isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'navLabel',
+          'price',
+          'subtitleMeta',
+          'summary',
+          'description',
+          'primaryImage',
+          'primaryFit',
+          'primaryBgClass',
+          'checklist',
+          'options',
+          'highlights',
+          'sortOrder',
+          'active',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(productId)
+        && isAdmin();
+    }
+
+    // --- Collection 2: Private Customer Orders (Strict PII Isolation) ---
+    match /orders/{orderId} {
+      // Only verified owner or verified admin can read individual orders.
+      allow get: if isVerifiedUser()
+        && isValidId(orderId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      // Strict query-enforced list rule: guests DENIED; users only see their own; admins see all.
+      allow list: if isVerifiedUser()
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      // Visitors (guest or signed-in) can ONLY create their own pending order with server timestamps.
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'pendiente'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isSignedIn() && incoming().userId == request.auth.uid)
+          || (!isSignedIn() && incoming().userId == 'guest')
+        );
+
+      // Only verified admin can update order status; customer PII, items, and totals are immutable.
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(orderId)
+        && isAdmin();
+    }
+
+    // --- Collection 3: Trusted Admin Directory (Immutable from Clients) ---
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminId)
+        && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

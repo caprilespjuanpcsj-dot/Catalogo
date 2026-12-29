@@ -86,7 +86,7 @@ export function HoverSwapImage({
 
   return (
     <div
-      className={`group/swap relative overflow-hidden rounded-2xl border border-black/[0.06] transition-colors duration-300 ${bgClass} ${containerClassName}`}
+      className={`group/swap relative overflow-hidden rounded-2xl border border-black/[0.07] transition-colors duration-300 dark:border-white/10 ${bgClass} ${containerClassName}`}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       onTouchStart={handleTouchStart}
@@ -104,7 +104,7 @@ export function HoverSwapImage({
             onImageClick();
           }
         }}
-        className={`relative h-full w-full focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-inset focus-visible:outline-none ${
+        className={`relative h-full w-full focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:ring-inset focus-visible:outline-none ${
           onImageClick ? 'cursor-pointer' : ''
         }`}
       >
@@ -149,17 +149,17 @@ export function HoverSwapImage({
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-center justify-between">
           {/* Minimal 2-dot indicator */}
           <div
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1.5 backdrop-blur-sm"
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[#0F172A]/75 px-2.5 py-1.5 backdrop-blur-sm"
             aria-hidden="true"
           >
             <span
               className={`h-1.5 rounded-full transition-all duration-200 ${
-                !showingSecondary ? 'w-4 bg-white' : 'w-1.5 bg-white/45'
+                !showingSecondary ? 'w-4 bg-white' : 'w-1.5 bg-white/40'
               }`}
             />
             <span
               className={`h-1.5 rounded-full transition-all duration-200 ${
-                showingSecondary ? 'w-4 bg-white' : 'w-1.5 bg-white/45'
+                showingSecondary ? 'w-4 bg-white' : 'w-1.5 bg-white/40'
               }`}
             />
           </div>
@@ -171,7 +171,7 @@ export function HoverSwapImage({
             aria-label={
               showingSecondary ? 'Ver primera foto' : 'Ver segunda foto'
             }
-            className="pointer-events-auto flex min-h-[40px] items-center gap-1 rounded-full bg-white/95 px-3.5 text-[11px] font-medium whitespace-nowrap text-[#111111] shadow-sm backdrop-blur-sm transition-colors hover:bg-white active:scale-95 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none md:hidden"
+            className="pointer-events-auto flex min-h-[40px] items-center gap-1 rounded-full border border-black/10 bg-white/95 px-3.5 text-[11px] font-semibold whitespace-nowrap text-[#0F172A] shadow-sm backdrop-blur-sm transition-colors hover:bg-white active:scale-95 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none md:hidden dark:border-white/15 dark:bg-[#0F172A]/90 dark:text-white dark:hover:bg-[#1E293B]"
           >
             {showingSecondary ? (
               <>

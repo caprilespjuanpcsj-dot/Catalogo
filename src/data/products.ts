@@ -19,7 +19,7 @@ export interface ProductGalleryImage {
 }
 
 export interface ProductItem {
-  id: ProductId;
+  id: string;
   title: string;
   navLabel: string;
   price: number;

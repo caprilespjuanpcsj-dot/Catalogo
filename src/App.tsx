@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   ArrowRight,
   ArrowUp,
@@ -9,17 +10,15 @@ import {
   Phone,
   Plug,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   Wallet,
 } from 'lucide-react';
 import {
-  HERO_SHOWCASE,
-  PRODUCTS,
   WHATSAPP_DISPLAY,
   WHATSAPP_NUMBER,
   buildBagWhatsAppUrl,
   formatPrice,
-  type ProductId,
   type ProductItem,
   type ProductOption,
 } from './data/products';
@@ -29,21 +28,20 @@ import { ProductDetailSheet } from './components/ProductDetailSheet';
 import { BagDrawer, type BagLineItem } from './components/BagDrawer';
 import { WhatsAppIcon } from './components/WhatsAppIcon';
 import { LegalModal, type LegalTab } from './components/LegalModal';
+import { AdminPanelModal } from './components/AdminPanelModal';
 import { trackEvent } from './utils/analytics';
+import { sanitizeImageUrl, sanitizeText } from './utils/validation';
+import { auth, testConnection } from './lib/firebase';
+import {
+  fetchPublicProducts,
+  getBundledProductsAsStored,
+  type StoredProduct,
+} from './lib/catalogService';
 
 const BAG_STORAGE_KEY = 'minimal_catalog_bag_v3';
 const BASE_TITLE = 'Catálogo';
 
-type FilterValue = 'todos' | ProductId;
-
-const FILTER_TABS: { value: FilterValue; label: string }[] = [
-  { value: 'todos', label: 'Todos' },
-  { value: 'airpods-pro-3', label: 'AirPods Pro 3' },
-  { value: 'wallet-magsafe', label: 'Wallet MagSafe' },
-  { value: 'cables-c-lightning', label: 'C-Lightning' },
-  { value: 'cable-mallado-60w', label: 'Cable 60W' },
-  { value: 'adaptador-20w', label: 'Adaptador 20W' },
-];
+type FilterValue = string;
 
 function MinimalMark() {
   return (
@@ -53,10 +51,10 @@ function MinimalMark() {
       viewBox="0 0 22 22"
       fill="none"
       aria-hidden="true"
-      className="shrink-0 text-[#111111]"
+      className="shrink-0"
     >
-      <rect x="2" y="2" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="11" cy="11" r="2.2" fill="currentColor" />
+      <rect x="2" y="2" width="18" height="18" rx="5" stroke="#FDE68A" strokeWidth="1.8" />
+      <circle cx="11" cy="11" r="2.3" className="fill-[#0F172A] dark:fill-white" />
     </svg>
   );
 }
@@ -67,38 +65,141 @@ function loadInitialBag(): BagLineItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is BagLineItem =>
-        item &&
-        typeof item.key === 'string' &&
-        typeof item.productId === 'string' &&
-        typeof item.title === 'string' &&
-        typeof item.optionLabel === 'string' &&
-        typeof item.image === 'string' &&
-        typeof item.price === 'number' &&
-        typeof item.quantity === 'number' &&
-        item.quantity > 0
-    );
+    return parsed
+      .filter(
+        (item): item is BagLineItem =>
+          Boolean(
+            item &&
+              typeof item.key === 'string' &&
+              typeof item.productId === 'string' &&
+              typeof item.title === 'string' &&
+              typeof item.optionLabel === 'string' &&
+              typeof item.image === 'string' &&
+              typeof item.price === 'number' &&
+              Number.isFinite(item.price) &&
+              item.price > 0 &&
+              item.price <= 100000 &&
+              typeof item.quantity === 'number' &&
+              Number.isInteger(item.quantity) &&
+              item.quantity > 0 &&
+              item.quantity <= 50
+          )
+      )
+      .slice(0, 20)
+      .map((item) => ({
+        key: sanitizeText(item.key, 120),
+        productId: sanitizeText(item.productId, 80),
+        title: sanitizeText(item.title, 80),
+        optionLabel: sanitizeText(item.optionLabel, 40),
+        image: sanitizeImageUrl(item.image),
+        price: item.price,
+        quantity: item.quantity,
+      }));
   } catch {
     return [];
   }
 }
 
 export default function App() {
+  const [products, setProducts] = useState<StoredProduct[]>(getBundledProductsAsStored);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterValue>('todos');
-  const [activeNav, setActiveNav] = useState<'inicio' | ProductId>('inicio');
-  const [selectedOptions, setSelectedOptions] = useState<Record<ProductId, string>>({
-    'airpods-pro-3': PRODUCTS[0].options[0].id,
-    'wallet-magsafe': PRODUCTS[1].options[0].id,
-    'cables-c-lightning': PRODUCTS[2].options[0].id,
-    'cable-mallado-60w': PRODUCTS[3].options[0].id,
-    'adaptador-20w': PRODUCTS[4].options[0].id,
+  const [activeNav, setActiveNav] = useState<string>('inicio');
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    getBundledProductsAsStored().forEach((p) => {
+      if (p.options[0]) initial[p.id] = p.options[0].id;
+    });
+    return initial;
   });
   const [detailProduct, setDetailProduct] = useState<ProductItem | null>(null);
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [bagItems, setBagItems] = useState<BagLineItem[]>(loadInitialBag);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [bagBumpKey, setBagBumpKey] = useState(0);
+
+  const refreshPublicCatalog = useCallback(async () => {
+    const dbProducts = await fetchPublicProducts();
+    if (dbProducts.length > 0) {
+      setProducts(dbProducts);
+      setSelectedOptions((prev) => {
+        const next = { ...prev };
+        dbProducts.forEach((p) => {
+          if (!next[p.id] && p.options[0]) {
+            next[p.id] = p.options[0].id;
+          }
+        });
+        return next;
+      });
+    } else {
+      setProducts(getBundledProductsAsStored());
+    }
+  }, []);
+
+  useEffect(() => {
+    void testConnection();
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    void refreshPublicCatalog();
+  }, [authReady, refreshPublicCatalog]);
+
+  const filterTabs = useMemo(
+    () => [
+      { value: 'todos', label: 'Todos' },
+      ...products.map((p) => ({ value: p.id, label: p.navLabel })),
+    ],
+    [products]
+  );
+
+  const heroShowcase = useMemo(
+    () =>
+      products.slice(0, 5).map((p) => ({
+        productId: p.id,
+        title: p.title,
+        price: p.price,
+        src: p.primaryImage,
+        alt: p.gallery.find((g) => g.src === p.primaryImage)?.alt ?? p.title,
+        fit: p.primaryFit,
+        bgClass: p.primaryBgClass,
+        hoverSrc: p.hoverImage,
+        hoverAlt: p.hoverImage
+          ? p.gallery.find((g) => g.src === p.hoverImage)?.alt ?? p.title
+          : undefined,
+        hoverFit: p.hoverFit,
+      })),
+    [products]
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const applySystemTheme = (matches: boolean) => {
+      document.documentElement.classList.toggle('dark', matches);
+      const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.content = matches ? '#0F172A' : '#FFFFFF';
+      }
+    };
+
+    applySystemTheme(mediaQuery.matches);
+    const handleChange = (event: MediaQueryListEvent) => applySystemTheme(event.matches);
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+    mediaQuery.addListener(handleChange);
+    return () => mediaQuery.removeListener(handleChange);
+  }, []);
 
   useEffect(() => {
     try {
@@ -136,29 +237,22 @@ export default function App() {
         price: detailProduct.price,
       });
     } else if (activeFilter !== 'todos') {
-      const selected = PRODUCTS.find((p) => p.id === activeFilter);
+      const selected = products.find((p) => p.id === activeFilter);
       document.title = selected ? `${selected.title} ($${selected.price})` : BASE_TITLE;
     } else {
       document.title = BASE_TITLE;
     }
-  }, [detailProduct, activeFilter]);
+  }, [detailProduct, activeFilter, products]);
 
   useEffect(() => {
-    const sectionIds: ('inicio' | ProductId)[] = [
-      'inicio',
-      'airpods-pro-3',
-      'wallet-magsafe',
-      'cables-c-lightning',
-      'cable-mallado-60w',
-      'adaptador-20w',
-    ];
+    const sectionIds = ['inicio', ...products.map((p) => p.id)];
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
         if (visible.length > 0) {
-          const id = visible[0].target.id as 'inicio' | ProductId;
+          const id = visible[0].target.id;
           if (sectionIds.includes(id)) {
             setActiveNav(id);
           }
@@ -173,7 +267,7 @@ export default function App() {
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [products]);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -218,6 +312,7 @@ export default function App() {
       option: chosenOption.label,
       price: product.price,
     });
+    setBagBumpKey((k) => k + 1);
     showToast(`${product.title} añadido a la bolsa`);
   };
 
@@ -249,8 +344,8 @@ export default function App() {
 
   const filteredProducts =
     activeFilter === 'todos'
-      ? PRODUCTS
-      : PRODUCTS.filter((product) => product.id === activeFilter);
+      ? products
+      : products.filter((product) => product.id === activeFilter);
 
   const totalBagCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalBagAmount = bagItems.reduce(
@@ -266,15 +361,15 @@ export default function App() {
   const bagWhatsAppUrl = buildBagWhatsAppUrl(bagItems);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-[#111111]">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#0F172A] transition-colors duration-200 dark:bg-[#0F172A] dark:text-white">
       {/* Sticky Top Header (Desktop 3-zone / Mobile compact) */}
-      <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 md:h-16 lg:px-10">
+      <header className="sticky top-0 z-40 border-b border-black/[0.07] bg-white/90 backdrop-blur-md transition-colors duration-200 dark:border-white/[0.08] dark:bg-[#0F172A]/90">
+        <div className="mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 md:gap-8 lg:px-10">
           {/* Zone 1: Minimal geometric mark only (no names) */}
           <a
             href="#inicio"
             aria-label="Inicio"
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-start whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none md:min-w-0"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-start whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none md:min-w-0"
           >
             <MinimalMark />
           </a>
@@ -286,22 +381,22 @@ export default function App() {
           >
             <a
               href="#inicio"
-              className={`border-b py-1 text-sm whitespace-nowrap shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${
+              className={`border-b-2 py-1 text-sm whitespace-nowrap shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none ${
                 activeNav === 'inicio'
-                  ? 'border-[#111111] font-medium text-[#111111]'
-                  : 'border-transparent text-[#6E6E73] hover:border-black/25 hover:text-[#111111]'
+                  ? 'border-[#FDE68A] font-semibold text-[#0F172A] dark:text-white'
+                  : 'border-transparent text-[#475569] hover:border-black/20 hover:text-[#0F172A] dark:text-[#CACACA] dark:hover:border-white/25 dark:hover:text-white'
               }`}
             >
               Inicio
             </a>
-            {PRODUCTS.map((product) => (
+            {products.map((product) => (
               <a
                 key={product.id}
                 href={`#${product.id}`}
-                className={`border-b py-1 text-sm whitespace-nowrap shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${
+                className={`border-b-2 py-1 text-sm whitespace-nowrap shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none ${
                   activeNav === product.id
-                    ? 'border-[#111111] font-medium text-[#111111]'
-                    : 'border-transparent text-[#6E6E73] hover:border-black/25 hover:text-[#111111]'
+                    ? 'border-[#FDE68A] font-semibold text-[#0F172A] dark:text-white'
+                    : 'border-transparent text-[#475569] hover:border-black/20 hover:text-[#0F172A] dark:text-[#CACACA] dark:hover:border-white/25 dark:hover:text-white'
                 }`}
               >
                 {product.navLabel}
@@ -312,14 +407,17 @@ export default function App() {
           {/* Zone 3: Single primary action (Bag) */}
           <div className="flex shrink-0 items-center">
             <button
+              key={`header-bag-${bagBumpKey}`}
               type="button"
               onClick={() => setIsBagOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#111111] px-4 text-xs font-medium whitespace-nowrap shrink-0 text-white transition-colors hover:bg-[#2C2C2E] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 focus-visible:outline-none md:min-h-[38px]"
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#EAB308]/35 bg-[#FDE68A] px-4 text-xs font-semibold whitespace-nowrap shrink-0 text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-95 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none md:min-h-[38px] dark:border-transparent dark:focus-visible:ring-offset-[#0F172A] ${
+                bagBumpKey > 0 ? 'animate-pop-bump' : ''
+              }`}
             >
-              <ShoppingBag className="h-3.5 w-3.5 stroke-[1.9]" aria-hidden="true" />
+              <ShoppingBag className="h-3.5 w-3.5 stroke-[2.2]" aria-hidden="true" />
               <span>Bolsa</span>
               {totalBagCount > 0 && (
-                <span className="border-l border-white/25 pl-2 tabular-nums">
+                <span className="border-l border-[#0F172A]/25 pl-2 tabular-nums">
                   {totalBagCount}
                 </span>
               )}
@@ -329,7 +427,7 @@ export default function App() {
       </header>
 
       <main className="pb-32 md:pb-24">
-        {/* Section 1: Minimalist Editorial Hero featuring all 3 real product photos */}
+        {/* Section 1: Minimalist Editorial Hero featuring all real product photos */}
         <section
           id="inicio"
           className="scroll-mt-16 px-4 pt-10 pb-14 sm:px-6 md:pt-16 md:pb-24 lg:px-10"
@@ -338,12 +436,12 @@ export default function App() {
             <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end md:gap-12">
               <div className="max-w-2xl">
                 <h1
-                  className="text-balance font-semibold tracking-[-0.03em] text-[#111111]"
+                  className="text-balance font-semibold tracking-[-0.03em] text-[#0F172A] dark:text-white"
                   style={{ fontSize: 'clamp(2.25rem, 4.5vw, 3.75rem)', lineHeight: 1.06 }}
                 >
                   Catálogo
                 </h1>
-                <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[#6E6E73] md:mt-5 md:text-base">
+                <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[#475569] md:mt-5 md:text-base dark:text-[#CACACA]">
                   AirPods Pro 3, Wallet MagSafe, Cables y Adaptador de 20W. Productos sellados y certificados.
                 </p>
               </div>
@@ -351,15 +449,15 @@ export default function App() {
               <div className="flex shrink-0 items-center gap-5">
                 <a
                   href="#coleccion"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#111111] px-5 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#2C2C2E] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 focus-visible:outline-none"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#EAB308]/35 bg-[#FDE68A] px-5 text-sm font-semibold whitespace-nowrap text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none dark:border-transparent dark:focus-visible:ring-offset-[#0F172A]"
                 >
                   <span>Ver colección</span>
-                  <ArrowRight className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
                 </a>
                 <button
                   type="button"
                   onClick={() => setIsBagOpen(true)}
-                  className="min-h-[44px] border-b border-transparent text-sm font-medium whitespace-nowrap text-[#111111] transition-colors hover:border-[#111111] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+                  className="min-h-[44px] border-b-2 border-transparent text-sm font-medium whitespace-nowrap text-[#0F172A] transition-colors hover:border-[#FDE68A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:text-white"
                 >
                   Abrir bolsa
                 </button>
@@ -368,15 +466,15 @@ export default function App() {
 
             {/* Real 5-product photographic showcase */}
             <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 md:mt-12 lg:grid-cols-5 lg:gap-4">
-              {HERO_SHOWCASE.map((item, index) => (
+              {heroShowcase.map((item, index) => (
                 <a
                   key={item.productId}
                   href={`#${item.productId}`}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${item.bgClass} ${
-                    index === HERO_SHOWCASE.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                  className={`group flex flex-col overflow-hidden rounded-2xl border border-black/[0.07] bg-[#F5F5F7] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:border-white/10 dark:bg-[#1E293B] ${
+                    index === heroShowcase.length - 1 ? 'col-span-2 sm:col-span-1' : ''
                   }`}
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden">
+                  <div className={`relative aspect-[4/3] w-full overflow-hidden ${item.bgClass}`}>
                     <div
                       className={`absolute inset-0 transition-opacity duration-300 ease-out ${
                         item.hoverSrc ? 'md:group-hover:opacity-0' : ''
@@ -410,11 +508,11 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-col items-center justify-center gap-0.5 border-t border-black/[0.05] bg-white/85 px-2.5 py-2.5 text-center sm:flex-row sm:justify-between sm:px-4 sm:py-3">
-                    <span className="block truncate text-[11px] font-medium text-[#111111] sm:text-xs">
+                  <div className="flex flex-col items-center justify-center gap-0.5 border-t border-black/[0.06] bg-white px-2.5 py-2.5 text-center sm:flex-row sm:justify-between sm:px-4 sm:py-3 dark:border-white/[0.08] dark:bg-[#1E293B]">
+                    <span className="block truncate text-[11px] font-medium text-[#0F172A] sm:text-xs dark:text-white">
                       {item.title}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#111111] tabular-nums sm:text-xs">
+                    <span className="text-[11px] font-semibold text-[#A16207] tabular-nums sm:text-xs dark:text-[#FDE68A]">
                       {formatPrice(item.price)}
                     </span>
                   </div>
@@ -423,13 +521,13 @@ export default function App() {
             </div>
 
             {/* Quiet unboxed trust strip */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-black/[0.06] pt-6 text-xs text-[#55555A] sm:justify-between md:mt-10 md:text-[13px]">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-black/[0.07] pt-6 text-xs text-[#475569] sm:justify-between md:mt-10 md:text-[13px] dark:border-white/[0.08] dark:text-[#CACACA]">
               <span>Productos sellados</span>
-              <span aria-hidden="true" className="hidden text-black/20 sm:inline">·</span>
+              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Fotos reales</span>
-              <span aria-hidden="true" className="hidden text-black/20 sm:inline">·</span>
+              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Atención por WhatsApp</span>
-              <span aria-hidden="true" className="hidden text-black/20 sm:inline">·</span>
+              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Confirmación antes de pagar</span>
             </div>
           </div>
@@ -438,15 +536,15 @@ export default function App() {
         {/* Section 2: Featured Product Grid */}
         <section
           id="coleccion"
-          className="scroll-mt-16 border-t border-black/[0.06] px-4 py-14 sm:px-6 md:py-24 lg:px-10"
+          className="scroll-mt-16 border-t border-black/[0.07] px-4 py-14 sm:px-6 md:py-24 lg:px-10 dark:border-white/[0.08]"
         >
           <div className="mx-auto max-w-7xl">
             <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div>
-                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[#111111] md:text-3xl">
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[#0F172A] md:text-3xl dark:text-white">
                   Colección
                 </h2>
-                <p className="mt-1.5 text-sm text-[#6E6E73]">
+                <p className="mt-1.5 text-sm text-[#475569] dark:text-[#CACACA]">
                   Selecciona cualquier producto para ver sus fotos y detalles.
                 </p>
               </div>
@@ -455,9 +553,9 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Filtrar productos"
-                className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 md:rounded-lg md:bg-[#F5F5F7] md:p-1 md:pb-1"
+                className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 md:rounded-lg md:bg-[#F5F5F7] md:p-1 md:pb-1 dark:md:bg-[#1E293B]"
               >
-                {FILTER_TABS.map((tab) => {
+                {filterTabs.map((tab) => {
                   const isActive = activeFilter === tab.value;
                   return (
                     <button
@@ -469,10 +567,10 @@ export default function App() {
                         setActiveFilter(tab.value);
                         trackEvent('filter_category', { source: tab.value });
                       }}
-                      className={`min-h-[40px] rounded-md px-3.5 text-xs font-medium whitespace-nowrap shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none md:min-h-[34px] ${
+                      className={`min-h-[40px] rounded-md px-3.5 text-xs whitespace-nowrap shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none md:min-h-[34px] ${
                         isActive
-                          ? 'bg-[#111111] text-white md:bg-white md:text-[#111111] md:shadow-xs'
-                          : 'bg-[#F5F5F7] text-[#6E6E73] hover:text-[#111111] md:bg-transparent'
+                          ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
+                          : 'bg-[#F5F5F7] font-medium text-[#475569] hover:text-[#0F172A] md:bg-transparent dark:bg-[#1E293B] dark:text-[#CACACA] dark:hover:text-white dark:md:bg-transparent'
                       }`}
                     >
                       {tab.label}
@@ -525,24 +623,24 @@ export default function App() {
                     />
 
                     <div className="mt-5 flex flex-1 flex-col">
-                      <p className="text-xs text-[#6E6E73]">{product.subtitleMeta}</p>
+                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">{product.subtitleMeta}</p>
                       <div className="mt-1.5 flex items-baseline justify-between gap-3">
-                        <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#111111]">
+                        <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#0F172A] dark:text-white">
                           {product.title}
                         </h3>
-                        <span className="shrink-0 text-lg font-semibold text-[#111111] tabular-nums">
+                        <span className="shrink-0 text-lg font-semibold text-[#0F172A] tabular-nums dark:text-white">
                           {formatPrice(product.price)}
                         </span>
                       </div>
-                      <p className="mt-2 mb-5 text-sm leading-relaxed text-[#6E6E73]">
+                      <p className="mt-2 mb-5 text-sm leading-relaxed text-[#475569] dark:text-[#CACACA]">
                         {product.summary}
                       </p>
 
-                      <div className="mt-auto flex items-center justify-between gap-4 border-t border-black/[0.07] pt-4">
+                      <div className="mt-auto flex items-center justify-between gap-4 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
                         <button
                           type="button"
                           onClick={() => setDetailProduct(product)}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium whitespace-nowrap text-[#111111] transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium whitespace-nowrap text-[#0F172A] transition-opacity hover:opacity-75 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:text-white"
                         >
                           <span>Ver detalles</span>
                           <ArrowRight className="h-3.5 w-3.5 stroke-[1.8]" aria-hidden="true" />
@@ -551,9 +649,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleAddToBag(product, currentOption)}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#F5F5F7] px-3.5 text-xs font-medium whitespace-nowrap text-[#111111] transition-colors hover:bg-[#111111] hover:text-white focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#EAB308]/35 bg-[#FDE68A] px-3.5 text-xs font-semibold whitespace-nowrap text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-95 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:border-transparent"
                         >
-                          <Plus className="h-3.5 w-3.5 stroke-[2]" aria-hidden="true" />
+                          <Plus className="h-3.5 w-3.5 stroke-[2.2]" aria-hidden="true" />
                           <span>Añadir</span>
                         </button>
                       </div>
@@ -566,8 +664,8 @@ export default function App() {
         </section>
 
         {/* Section 3: Individual Editorial Showcases with exact descriptions & real photos */}
-        <div className="border-t border-black/[0.06]">
-          {PRODUCTS.map((product, index) => {
+        <div className="border-t border-black/[0.07] dark:border-white/[0.08]">
+          {products.map((product, index) => {
             const isReversed = index % 2 === 1;
             const currentOptionId = selectedOptions[product.id];
             const currentOption =
@@ -578,7 +676,7 @@ export default function App() {
               <section
                 key={product.id}
                 id={product.id}
-                className="scroll-mt-16 border-b border-black/[0.06] px-4 py-14 sm:px-6 md:py-24 lg:px-10"
+                className="scroll-mt-16 border-b border-black/[0.07] px-4 py-14 sm:px-6 md:py-24 lg:px-10 dark:border-white/[0.08]"
               >
                 <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-8 md:grid-cols-12 md:gap-12 lg:gap-16">
                   {/* Real Product Photo panel with desktop hover swap & mobile switcher */}
@@ -623,26 +721,26 @@ export default function App() {
                     }`}
                   >
                     <div>
-                      <p className="text-xs text-[#6E6E73]">{product.subtitleMeta}</p>
+                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">{product.subtitleMeta}</p>
                       <div className="mt-2 flex items-baseline justify-between gap-4">
-                        <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[#111111] md:text-[2.25rem] md:leading-[1.12]">
+                        <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[#0F172A] md:text-[2.25rem] md:leading-[1.12] dark:text-white">
                           {product.title}
                         </h2>
-                        <span className="shrink-0 text-2xl font-semibold tracking-[-0.02em] text-[#111111] tabular-nums md:text-[1.75rem]">
+                        <span className="shrink-0 text-2xl font-semibold tracking-[-0.02em] text-[#0F172A] tabular-nums md:text-[1.75rem] dark:text-white">
                           {formatPrice(product.price)}
                         </span>
                       </div>
-                      <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[#424245]">
+                      <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[#475569] dark:text-[#CACACA]">
                         {product.description}
                       </p>
 
                       {/* Color / Option display */}
                       {product.id === 'wallet-magsafe' && (
                         <div className="mt-6 flex items-center gap-2.5 text-sm">
-                          <span className="text-[#6E6E73]">Color disponible:</span>
-                          <span className="inline-flex items-center gap-2 font-medium text-[#111111]">
+                          <span className="text-[#475569] dark:text-[#CACACA]">Color disponible:</span>
+                          <span className="inline-flex items-center gap-2 font-medium text-[#0F172A] dark:text-white">
                             <span
-                              className="h-3.5 w-3.5 rounded-full border border-black/15"
+                              className="h-3.5 w-3.5 rounded-full border border-black/15 dark:border-white/30"
                               style={{ backgroundColor: '#1F314D' }}
                               aria-hidden="true"
                             />
@@ -652,17 +750,17 @@ export default function App() {
                       )}
 
                       {/* Exact user checklist rendered cleanly */}
-                      <ul className="mt-7 divide-y divide-black/[0.06] border-t border-b border-black/[0.06]">
+                      <ul className="mt-7 divide-y divide-black/[0.07] border-t border-b border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
                         {product.checklist.map((item) => (
                           <li
                             key={item}
-                            className="flex items-center gap-3 py-3 text-[15px] text-[#111111]"
+                            className="flex items-center gap-3 py-3 text-[15px] text-[#0F172A] dark:text-white"
                           >
                             <span
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white"
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FDE68A] text-[#0F172A]"
                               aria-hidden="true"
                             >
-                              <Check className="h-3 w-3 stroke-[2.6]" />
+                              <Check className="h-3 w-3 stroke-[2.8]" />
                             </span>
                             <span>{item}</span>
                           </li>
@@ -685,16 +783,16 @@ export default function App() {
                                       [product.id]: opt.id,
                                     }))
                                   }
-                                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none ${
+                                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none ${
                                     selected
-                                      ? 'bg-[#111111] text-white'
-                                      : 'bg-[#F5F5F7] text-[#111111] hover:bg-[#EAEAEF]'
+                                      ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
+                                      : 'border border-black/[0.08] bg-[#F5F5F7] font-medium text-[#0F172A] hover:bg-[#E2E8F0] dark:border-white/10 dark:bg-[#1E293B] dark:text-[#CACACA] dark:hover:text-white'
                                   }`}
                                 >
                                   {opt.swatchHex && (
                                     <span
                                       className={`h-3 w-3 rounded-full border ${
-                                        selected ? 'border-white/50' : 'border-black/15'
+                                        selected ? 'border-[#0F172A]/40' : 'border-black/15 dark:border-white/30'
                                       }`}
                                       style={{ backgroundColor: opt.swatchHex }}
                                       aria-hidden="true"
@@ -713,7 +811,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleAddToBag(product, currentOption)}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-[#111111] px-5 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#2C2C2E] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 focus-visible:outline-none sm:flex-none"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-[#EAB308]/35 bg-[#FDE68A] px-5 text-sm font-semibold whitespace-nowrap text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none sm:flex-none dark:border-transparent dark:focus-visible:ring-offset-[#0F172A]"
                       >
                         Añadir · {formatPrice(product.price)}
                       </button>
@@ -728,7 +826,7 @@ export default function App() {
                             productTitle: product.title,
                           })
                         }
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#166534] focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 focus-visible:outline-none"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-[#166534] focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none dark:focus-visible:ring-offset-[#0F172A]"
                       >
                         <WhatsAppIcon className="h-4 w-4" />
                         <span>WhatsApp</span>
@@ -736,7 +834,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setDetailProduct(product)}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#F5F5F7] px-4 text-sm font-medium whitespace-nowrap text-[#111111] transition-colors hover:bg-[#EAEAEF] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-black/[0.08] bg-[#F5F5F7] px-4 text-sm font-medium whitespace-nowrap text-[#0F172A] transition-colors hover:bg-[#E2E8F0] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:border-white/10 dark:bg-[#1E293B] dark:text-white dark:hover:bg-[#334155]"
                       >
                         Ver fotos
                       </button>
@@ -750,39 +848,47 @@ export default function App() {
       </main>
 
       {/* Ultra-minimal Footer (product links, legal info, WhatsApp number, zero names) */}
-      <footer className="border-t border-black/[0.06] px-4 py-10 pb-36 sm:px-6 md:pb-28 lg:px-10">
+      <footer className="border-t border-black/[0.07] px-4 py-10 pb-36 sm:px-6 md:pb-28 lg:px-10 dark:border-white/[0.08]">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-[#55555A]">
-            {PRODUCTS.map((product) => (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-[#475569] dark:text-[#CACACA]">
+            {products.map((product) => (
               <a
                 key={product.id}
                 href={`#${product.id}`}
-                className="whitespace-nowrap transition-colors hover:text-[#111111] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+                className="whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
               >
                 {product.title}
               </a>
             ))}
-            <span aria-hidden="true" className="hidden text-black/15 sm:inline">·</span>
+            <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/20">·</span>
             <button
               type="button"
               onClick={() => setLegalTab('privacidad')}
-              className="whitespace-nowrap transition-colors hover:text-[#111111] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+              className="whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
             >
               Privacidad
             </button>
             <button
               type="button"
               onClick={() => setLegalTab('cookies')}
-              className="whitespace-nowrap transition-colors hover:text-[#111111] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+              className="whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
             >
               Cookies
             </button>
             <button
               type="button"
               onClick={() => setLegalTab('condiciones')}
-              className="whitespace-nowrap transition-colors hover:text-[#111111] focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+              className="whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
             >
               Condiciones
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAdminOpen(true)}
+              className="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Admin</span>
             </button>
           </div>
 
@@ -792,7 +898,7 @@ export default function App() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('click_whatsapp', { source: 'footer' })}
-              className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium whitespace-nowrap text-[#111111] transition-opacity hover:opacity-75 focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:outline-none"
+              className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium whitespace-nowrap text-[#0F172A] transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:outline-none dark:text-white"
             >
               <span
                 className="flex h-6 w-6 items-center justify-center rounded-full bg-[#15803D] text-white"
@@ -805,7 +911,7 @@ export default function App() {
 
             <a
               href="#inicio"
-              className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium whitespace-nowrap text-[#111111] transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:outline-none"
+              className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium whitespace-nowrap text-[#0F172A] transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:text-white"
             >
               <span>Subir</span>
               <ArrowUp className="h-3.5 w-3.5 stroke-[1.8]" aria-hidden="true" />
@@ -817,13 +923,15 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar (56px height, total sticky chrome = 108px <= 15%) */}
       <nav
         aria-label="Navegación móvil"
-        className="pb-safe fixed right-0 bottom-0 left-0 z-40 border-t border-black/[0.08] bg-white/92 backdrop-blur-md md:hidden"
+        className="pb-safe fixed right-0 bottom-0 left-0 z-40 border-t border-black/[0.08] bg-white/94 backdrop-blur-md transition-colors duration-200 md:hidden dark:border-white/[0.08] dark:bg-[#0F172A]/94"
       >
         <div className="grid h-14 grid-cols-5 items-center">
           <a
             href="#inicio"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeNav === 'inicio' ? 'text-[#111111]' : 'text-[#6E6E73]'
+              activeNav === 'inicio'
+                ? 'text-[#A16207] dark:text-[#FDE68A]'
+                : 'text-[#475569] dark:text-[#CACACA]'
             }`}
           >
             <Home
@@ -840,7 +948,9 @@ export default function App() {
           <a
             href="#airpods-pro-3"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeNav === 'airpods-pro-3' ? 'text-[#111111]' : 'text-[#6E6E73]'
+              activeNav === 'airpods-pro-3'
+                ? 'text-[#A16207] dark:text-[#FDE68A]'
+                : 'text-[#475569] dark:text-[#CACACA]'
             }`}
           >
             <Headphones
@@ -857,7 +967,9 @@ export default function App() {
           <a
             href="#wallet-magsafe"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeNav === 'wallet-magsafe' ? 'text-[#111111]' : 'text-[#6E6E73]'
+              activeNav === 'wallet-magsafe'
+                ? 'text-[#A16207] dark:text-[#FDE68A]'
+                : 'text-[#475569] dark:text-[#CACACA]'
             }`}
           >
             <Wallet
@@ -875,8 +987,8 @@ export default function App() {
             href="#cables-c-lightning"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
               activeNav === 'cables-c-lightning' || activeNav === 'cable-mallado-60w'
-                ? 'text-[#111111]'
-                : 'text-[#6E6E73]'
+                ? 'text-[#A16207] dark:text-[#FDE68A]'
+                : 'text-[#475569] dark:text-[#CACACA]'
             }`}
           >
             <Cable
@@ -895,7 +1007,9 @@ export default function App() {
           <a
             href="#adaptador-20w"
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeNav === 'adaptador-20w' ? 'text-[#111111]' : 'text-[#6E6E73]'
+              activeNav === 'adaptador-20w'
+                ? 'text-[#A16207] dark:text-[#FDE68A]'
+                : 'text-[#475569] dark:text-[#CACACA]'
             }`}
           >
             <Plug
@@ -924,6 +1038,7 @@ export default function App() {
       <BagDrawer
         isOpen={isBagOpen}
         items={bagItems}
+        catalogProducts={products}
         onClose={() => setIsBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
@@ -936,16 +1051,24 @@ export default function App() {
           aria-label="Seguimiento de bolsa"
           className="fixed right-3 bottom-[64px] left-3 z-30 md:right-auto md:bottom-5 md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:px-0"
         >
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#111111]/95 px-3 py-2 text-white shadow-xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
+          <div
+            key={`tracker-${bagBumpKey}`}
+            className={`flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-[#0F172A]/95 px-3 py-2 text-white shadow-2xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5 dark:bg-[#1E293B]/96 ${
+              bagBumpKey > 0 ? 'animate-pop-bump' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={() => setIsBagOpen(true)}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none"
             >
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white">
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white dark:bg-[#0F172A]">
                 <ShoppingBag className="h-4 w-4 stroke-[1.9]" aria-hidden="true" />
                 {totalBagCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-[#111111] tabular-nums">
+                  <span
+                    key={totalBagCount}
+                    className="animate-qty-pop absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#FDE68A] px-1 text-[10px] font-semibold text-[#0F172A] tabular-nums"
+                  >
                     {totalBagCount}
                   </span>
                 )}
@@ -956,11 +1079,14 @@ export default function App() {
                   <span className="text-xs font-semibold whitespace-nowrap">
                     Bolsa
                   </span>
-                  <span className="text-xs font-semibold text-white/95 tabular-nums">
+                  <span
+                    key={totalBagAmount}
+                    className="animate-qty-pop text-xs font-semibold text-white tabular-nums"
+                  >
                     {formatPrice(totalBagAmount)}
                   </span>
                 </span>
-                <span className="block truncate text-[11px] text-white/70">
+                <span className="block truncate text-[11px] text-[#CACACA]">
                   {bagPreviewText}
                 </span>
               </span>
@@ -977,7 +1103,7 @@ export default function App() {
                   });
                   setIsBagOpen(true);
                 }}
-                className="inline-flex min-h-[40px] items-center rounded-xl bg-white px-3 text-xs font-medium whitespace-nowrap text-[#111111] transition-colors hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                className="inline-flex min-h-[40px] items-center rounded-xl bg-[#FDE68A] px-3.5 text-xs font-semibold whitespace-nowrap text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-95 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none"
               >
                 Ver
               </button>
@@ -986,7 +1112,7 @@ export default function App() {
                 href={`tel:+${WHATSAPP_NUMBER}`}
                 onClick={() => trackEvent('click_call', { source: 'bottom_tracker' })}
                 aria-label={`Llamar al ${WHATSAPP_DISPLAY}`}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/14 text-white transition-colors hover:bg-white/24 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/12 text-white transition-colors hover:bg-white/22 focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:border-white/10 dark:bg-[#0F172A] dark:hover:bg-[#334155]"
               >
                 <Phone className="h-4 w-4 stroke-[1.9]" aria-hidden="true" />
               </a>
@@ -1025,7 +1151,7 @@ export default function App() {
           })
         }
         aria-label={`Escribir por WhatsApp al ${WHATSAPP_DISPLAY}`}
-        className="fixed right-6 bottom-5 z-30 hidden h-13 w-13 items-center justify-center rounded-full bg-[#15803D] text-white shadow-lg transition-transform hover:scale-105 hover:bg-[#166534] active:scale-95 focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 focus-visible:outline-none md:flex"
+        className="fixed right-6 bottom-5 z-30 hidden h-13 w-13 items-center justify-center rounded-full bg-[#15803D] text-white shadow-lg transition-transform hover:scale-105 hover:bg-[#166534] active:scale-95 focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none md:flex dark:focus-visible:ring-offset-[#0F172A]"
       >
         <WhatsAppIcon className="h-6 w-6" />
       </a>
@@ -1038,12 +1164,21 @@ export default function App() {
         bagItems={bagItems}
       />
 
+      {/* Protected Admin Panel */}
+      <AdminPanelModal
+        isOpen={isAdminOpen}
+        user={authUser}
+        authReady={authReady}
+        onClose={() => setIsAdminOpen(false)}
+        onCatalogChanged={refreshPublicCatalog}
+      />
+
       {/* Subtle Toast Confirmation */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast fixed bottom-[126px] left-1/2 z-50 rounded-full bg-[#111111] px-4 py-2.5 text-xs font-medium whitespace-nowrap text-white shadow-lg md:bottom-24"
+          className="animate-toast fixed bottom-[126px] left-1/2 z-50 rounded-full border border-white/15 bg-[#0F172A] px-4 py-2.5 text-xs font-medium whitespace-nowrap text-white shadow-lg md:bottom-24 dark:bg-[#1E293B]"
         >
           {toastMessage}
         </div>

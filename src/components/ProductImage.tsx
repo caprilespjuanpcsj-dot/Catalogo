@@ -23,13 +23,13 @@ export function ProductImage({
   if (hasError) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E8E8EC] text-[#55555A] ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E2E8F0] text-[#475569] dark:from-[#1E293B] dark:to-[#0F172A] dark:text-[#CACACA] ${className}`}
         role="img"
         aria-label={alt}
       >
-        <ImageOff className="h-6 w-6 stroke-[1.5] opacity-60" aria-hidden="true" />
+        <ImageOff className="h-6 w-6 stroke-[1.5] opacity-70" aria-hidden="true" />
         {fallbackLabel && (
-          <span className="mt-2 text-xs font-medium tracking-tight text-[#55555A]">
+          <span className="mt-2 text-xs font-medium tracking-tight text-[#475569] dark:text-[#CACACA]">
             {fallbackLabel}
           </span>
         )}
