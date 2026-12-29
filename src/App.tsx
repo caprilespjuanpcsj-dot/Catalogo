@@ -1043,6 +1043,7 @@ export default function App() {
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearBag={handleClearBag}
+        onOpenPrivacy={() => setLegalTab('privacidad')}
       />
 
       {/* Persistent Bottom Live Bag Tracker (visible while scrolling on PC & Phone) */}

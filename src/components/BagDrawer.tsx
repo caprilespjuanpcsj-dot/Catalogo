@@ -25,6 +25,7 @@ interface BagDrawerProps {
   onUpdateQuantity: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
   onClearBag: () => void;
+  onOpenPrivacy: () => void;
 }
 
 export function BagDrawer({
@@ -35,6 +36,7 @@ export function BagDrawer({
   onUpdateQuantity,
   onRemoveItem,
   onClearBag,
+  onOpenPrivacy,
 }: BagDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(isOpen);
@@ -49,6 +51,7 @@ export function BagDrawer({
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -63,6 +66,7 @@ export function BagDrawer({
         setIsClosing(false);
         setShowOrderForm(false);
         setOrderError(null);
+        setAcceptedPrivacy(false);
       }, 240);
       return () => window.clearTimeout(timer);
     }
@@ -133,6 +137,11 @@ export function BagDrawer({
     event.preventDefault();
     setOrderError(null);
 
+    if (!acceptedPrivacy) {
+      setOrderError('Debes aceptar la Política de privacidad para registrar tu pedido.');
+      return;
+    }
+
     const parsed = OrderFormSchema.safeParse({
       customerName,
       customerEmail,
@@ -156,6 +165,7 @@ export function BagDrawer({
       setCustomerPhone('');
       setCustomerAddress('');
       setNotes('');
+      setAcceptedPrivacy(false);
       onClearBag();
     } catch {
       setOrderError('No se pudo registrar el pedido en este momento. Intenta de nuevo o usa WhatsApp.');
@@ -343,9 +353,30 @@ export function BagDrawer({
                 />
               </label>
 
+              <label className="flex items-start gap-2.5 text-xs leading-snug text-[#475569] dark:text-[#CACACA]">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedPrivacy}
+                  onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#EAB308]"
+                />
+                <span>
+                  He leído y acepto la{' '}
+                  <button
+                    type="button"
+                    onClick={onOpenPrivacy}
+                    className="font-medium text-[#A16207] underline underline-offset-2 hover:opacity-80 dark:text-[#FDE68A]"
+                  >
+                    Política de privacidad
+                  </button>{' '}
+                  para gestionar este pedido.
+                </span>
+              </label>
+
               <button
                 type="submit"
-                disabled={orderSubmitting}
+                disabled={orderSubmitting || !acceptedPrivacy}
                 className="flex h-12 w-full items-center justify-center rounded-xl border border-[#EAB308]/35 bg-[#FDE68A] px-6 text-sm font-semibold text-[#0F172A] transition-all hover:bg-[#FCD34D] active:scale-[0.98] disabled:opacity-60 dark:border-transparent"
               >
                 {orderSubmitting

@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { WHATSAPP_DISPLAY, buildBagWhatsAppUrl } from '../data/products';
 
+const CONTACT_EMAIL = 'caprilespjuanp.csj@gmail.com';
+
 export type LegalTab = 'privacidad' | 'cookies' | 'condiciones';
 
 interface LegalModalProps {
@@ -42,7 +44,7 @@ export function LegalModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+      className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"
@@ -112,13 +114,30 @@ export function LegalModal({
                 id="legal-modal-title"
                 className="text-xl font-semibold tracking-tight text-[#0F172A] dark:text-white"
               >
-                Aviso de privacidad
+                Política de privacidad
               </h2>
               <p>
-                Los datos que envías al registrar un pedido (nombre, correo, teléfono y dirección) se validan y se almacenan de forma privada: nunca quedan públicos ni visibles para otros visitantes y solo el administrador autorizado puede revisarlos.
+                <strong className="text-[#0F172A] dark:text-white">Contacto de privacidad:</strong>{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                .
               </p>
               <p>
-                Cuando decides escribir por WhatsApp o llamar al{' '}
+                <strong className="text-[#0F172A] dark:text-white">Datos que recopilamos y finalidad:</strong>{' '}
+                Al navegar por el catálogo no te pedimos datos personales. Solo si envías voluntariamente el formulario de pedido recopilamos nombre, correo electrónico, teléfono, dirección o punto de entrega y notas opcionales, con la única finalidad de gestionar, confirmar y entregar tu pedido. No vendemos datos ni enviamos publicidad.
+              </p>
+              <p>
+                <strong className="text-[#0F172A] dark:text-white">Base legal y conservación:</strong>{' '}
+                Tratamos estos datos porque tú los facilitas al solicitar un pedido (ejecución de la solicitud y consentimiento). Se conservan únicamente durante el tiempo necesario para gestionar la entrega, atender incidencias o cumplir obligaciones aplicables.
+              </p>
+              <p>
+                <strong className="text-[#0F172A] dark:text-white">Proveedores externos:</strong>{' '}
+                El almacenamiento y la seguridad de la plataforma operan con{' '}
+                <strong className="text-[#0F172A] dark:text-white">Firebase / Google Cloud</strong>. Los pedidos son privados y solo el administrador autorizado puede leerlos. Las tipografías se sirven de forma local desde la propia aplicación (sin conexiones a Google Fonts). Si decides pulsar los enlaces de WhatsApp o llamada al{' '}
                 <a
                   href={buildBagWhatsAppUrl(bagItems)}
                   target="_blank"
@@ -127,10 +146,19 @@ export function LegalModal({
                 >
                   {WHATSAPP_DISPLAY}
                 </a>
-                , la comunicación ocurre directamente entre tu dispositivo y ese canal externo.
+                , la conversación se rige por las políticas de ese servicio externo.
               </p>
               <p>
-                Puedes eliminar la selección guardada en tu bolsa en cualquier momento pulsando <strong className="text-[#0F172A] dark:text-white">Vaciar bolsa</strong> o borrando los datos del sitio en tu navegador.
+                <strong className="text-[#0F172A] dark:text-white">Tus derechos:</strong>{' '}
+                Puedes solicitar en cualquier momento acceder, corregir o eliminar los datos de tu pedido escribiendo a{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                . También puedes borrar tu bolsa local pulsando{' '}
+                <strong className="text-[#0F172A] dark:text-white">Vaciar bolsa</strong>.
               </p>
             </div>
           )}
@@ -144,13 +172,26 @@ export function LegalModal({
                 Política de cookies y almacenamiento
               </h2>
               <p>
-                Actualmente esta página <strong className="text-[#0F172A] dark:text-white">no instala cookies publicitarias ni rastreadores de terceros</strong>.
+                Esta página <strong className="text-[#0F172A] dark:text-white">no utiliza cookies publicitarias, analítica de terceros ni rastreadores</strong>.
               </p>
               <p>
-                Solo utilizamos almacenamiento local (<code className="rounded bg-[#F5F5F7] px-1.5 py-0.5 text-[#0F172A] dark:bg-[#0F172A] dark:text-white">localStorage</code>) en tu propio navegador con el único fin de recordar los productos que añades a la bolsa mientras navegas.
+                Solo emplea almacenamiento técnico estrictamente necesario en tu navegador:
+              </p>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  <code className="rounded bg-[#F5F5F7] px-1.5 py-0.5 text-[#0F172A] dark:bg-[#0F172A] dark:text-white">localStorage</code>{' '}
+                  para recordar los productos que añades a la bolsa mientras navegas (sin datos personales).
+                </li>
+                <li>
+                  Almacenamiento de sesión de <strong className="text-[#0F172A] dark:text-white">Firebase Authentication</strong>{' '}
+                  únicamente cuando el administrador inicia sesión en el panel protegido.
+                </li>
+              </ul>
+              <p>
+                Las tipografías están alojadas localmente dentro de la propia aplicación, por lo que no se realizan conexiones externas a Google Fonts ni se envía tu IP a servidores de fuentes de terceros.
               </p>
               <p>
-                Si en el futuro se activa una herramienta de analítica externa (como Google Analytics), esta política se actualizará para reflejarlo de forma transparente.
+                Puedes limpiar o bloquear este almacenamiento desde la configuración de tu navegador en cualquier momento. Si en el futuro se activan cookies opcionales o analítica, se actualizará esta política y se pedirá consentimiento previo.
               </p>
             </div>
           )}
@@ -164,13 +205,13 @@ export function LegalModal({
                 Condiciones de compra y devoluciones
               </h2>
               <p>
-                Los precios mostrados corresponden a cada artículo en dólares estadounidenses: <strong className="text-[#0F172A] dark:text-white">AirPods Pro 3 ($20)</strong>, <strong className="text-[#0F172A] dark:text-white">Wallet MagSafe ($5)</strong>, <strong className="text-[#0F172A] dark:text-white">Cables C-Lightning ($5)</strong>, <strong className="text-[#0F172A] dark:text-white">Cable mallado 60W ($5)</strong> y <strong className="text-[#0F172A] dark:text-white">Adaptador de 20W ($6)</strong>.
+                Los precios mostrados en el catálogo corresponden a dólares estadounidenses (USD) y pueden actualizarse antes de confirmar un pedido.
               </p>
               <p>
-                Esta web funciona como catálogo informativo sin cobros automáticos. La disponibilidad, método de pago y punto o modalidad de entrega se confirman directamente por WhatsApp antes de pagar.
+                Esta web no realiza cobros automáticos ni solicita datos bancarios o de tarjetas. La disponibilidad, el método de pago y el punto o modalidad de entrega se confirman antes de pagar mediante WhatsApp o contacto directo.
               </p>
               <p>
-                Los productos se entregan sellados y conforme a las fotos reales publicadas. Cualquier cambio o revisión se coordina directamente por WhatsApp o llamada al{' '}
+                Los productos se entregan sellados y conforme a las fotos reales publicadas. Para cambios, revisiones, devoluciones o consultas sobre un pedido, escríbenos por WhatsApp o llama al{' '}
                 <a
                   href={buildBagWhatsAppUrl(bagItems)}
                   target="_blank"
@@ -178,6 +219,13 @@ export function LegalModal({
                   className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
                 >
                   {WHATSAPP_DISPLAY}
+                </a>{' '}
+                o envía un correo a{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                >
+                  {CONTACT_EMAIL}
                 </a>
                 .
               </p>
