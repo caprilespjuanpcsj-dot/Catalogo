@@ -589,6 +589,8 @@ export default function App() {
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Fotos reales</span>
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
+              <span>Precios a tasa BCV del día</span>
+              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Atención por WhatsApp</span>
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Confirmación antes de pagar</span>
@@ -608,7 +610,7 @@ export default function App() {
                   Colección
                 </h2>
                 <p className="mt-1.5 text-sm text-[#475569] dark:text-[#CACACA]">
-                  Selecciona cualquier producto para ver sus fotos y detalles.
+                  Todos nuestros precios son calculados a la tasa BCV del día.
                 </p>
               </div>
 

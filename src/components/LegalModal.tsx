@@ -214,7 +214,7 @@ export function LegalModal({
                 Condiciones de compra y devoluciones
               </h2>
               <p>
-                Los precios mostrados en el catálogo corresponden a dólares estadounidenses (USD) y pueden actualizarse antes de confirmar un pedido.
+                Todos nuestros precios están expresados en dólares estadounidenses (USD) y son calculados a la tasa BCV del día. Pueden actualizarse antes de confirmar un pedido.
               </p>
               <p>
                 Esta web no realiza cobros automáticos ni solicita datos bancarios o de tarjetas. La disponibilidad, el método de pago y el punto o modalidad de entrega se confirman antes de pagar mediante WhatsApp o contacto directo.

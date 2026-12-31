@@ -269,6 +269,9 @@ export function BagDrawer({
                 {formatPrice(totalAmount)}
               </span>
             </div>
+            <p className="mt-1.5 text-xs text-[#475569] dark:text-[#CACACA]">
+              Todos nuestros precios son calculados a la tasa BCV del día.
+            </p>
 
             <a
               href={whatsappUrl}

@@ -112,7 +112,7 @@ export const HERO_SHOWCASE: {
   {
     productId: 'wallet-magsafe',
     title: 'Wallet MagSafe',
-    price: 5,
+    price: 6,
     src: '/assets/aistudio/photo_2026-12-18_11-44-10_2f8a47fc.jpg',
     alt: 'Wallet MagSafe en color azul acoplada',
     fit: 'contain',
@@ -219,7 +219,7 @@ export const PRODUCTS: ProductItem[] = [
     id: 'wallet-magsafe',
     title: 'Wallet MagSafe',
     navLabel: 'Wallet MagSafe',
-    price: 5,
+    price: 6,
     subtitleMeta: 'Color azul · Fijación magnética',
     summary: 'Tarjetero magnético en color azul profundo con perfil delgado y ajuste firme.',
     description:
