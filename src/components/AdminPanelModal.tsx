@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatPrice } from '../data/products';
+import { WhatsAppIcon } from './WhatsAppIcon';
 import {
   ADMIN_EMAIL,
   auth,
@@ -26,6 +27,7 @@ import {
   isAuthorizedAdminUser,
 } from '../lib/firebase';
 import {
+  deleteOrderAsAdmin,
   deleteProductAsAdmin,
   fetchAllProductsForAdmin,
   fetchOrdersForAdmin,
@@ -121,6 +123,47 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   cancelado: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-400/30',
 };
 
+function formatOrderDate(ms: number): string {
+  try {
+    return new Intl.DateTimeFormat('es-VE', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(ms));
+  } catch {
+    return '';
+  }
+}
+
+function buildCustomerWhatsAppUrl(order: CustomerOrderRecord): string | null {
+  const digits = order.customerPhone.replace(/\D/g, '');
+  if (digits.length < 7) return null;
+  const text = encodeURIComponent(
+    `Hola ${order.customerName}, te escribo sobre tu pedido #${order.id.slice(0, 6)} por ${formatPrice(order.totalAmount)}.`
+  );
+  return `https://wa.me/${digits}?text=${text}`;
+}
+
+function describeAuthError(error: unknown): string {
+  const code =
+    error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
+  if (code === 'auth/popup-blocked') {
+    return 'El navegador bloqueó la ventana de Google. Permite ventanas emergentes e intenta de nuevo.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Se cerró la ventana de inicio de sesión antes de completar el acceso.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return `Este dominio (${window.location.hostname}) aún no está autorizado en Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Error de conexión al contactar con Google. Revisa tu internet e intenta nuevamente.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'El inicio de sesión con Google no está habilitado en Firebase Authentication.';
+  }
+  return 'No se pudo completar el inicio de sesión con Google. Intenta nuevamente.';
+}
+
 export function AdminPanelModal({
   isOpen,
   user,
@@ -128,7 +171,8 @@ export function AdminPanelModal({
   onClose,
   onCatalogChanged,
 }: AdminPanelModalProps) {
-  const [activeTab, setActiveTab] = useState<'productos' | 'pedidos'>('productos');
+  const [activeTab, setActiveTab] = useState<'productos' | 'pedidos'>('pedidos');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'todos' | OrderStatus>('todos');
   const [products, setProducts] = useState<StoredProduct[]>([]);
   const [orders, setOrders] = useState<CustomerOrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -137,24 +181,46 @@ export function AdminPanelModal({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
   const [editingForm, setEditingForm] = useState<DraftProductForm | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
 
   const isAdmin = isAuthorizedAdminUser(user);
 
   const loadAdminData = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || !auth.currentUser) return;
     setLoading(true);
     setFeedback(null);
     try {
-      const [dbProducts, dbOrders] = await Promise.all([
+      // Ensure Firebase has a fresh verified token before querying protected collections
+      await auth.currentUser.getIdToken();
+      const [productsResult, ordersResult] = await Promise.allSettled([
         fetchAllProductsForAdmin(),
         fetchOrdersForAdmin(),
       ]);
-      setProducts(dbProducts);
-      setOrders(dbOrders);
+
+      if (productsResult.status === 'fulfilled') {
+        setProducts(productsResult.value);
+      }
+      if (ordersResult.status === 'fulfilled') {
+        setOrders(ordersResult.value);
+      }
+
+      const errors: string[] = [];
+      if (ordersResult.status === 'rejected') {
+        errors.push('No se pudieron cargar los pedidos.');
+      }
+      if (productsResult.status === 'rejected') {
+        errors.push('No se pudieron cargar los productos.');
+      }
+      if (errors.length > 0) {
+        setFeedback({
+          type: 'error',
+          message: `${errors.join(' ')} Verifica que las reglas de Firestore estén activas y que tu correo esté verificado.`,
+        });
+      }
     } catch {
       setFeedback({
         type: 'error',
-        message: 'No se pudieron cargar los datos protegidos. Verifica tu sesión e intenta de nuevo.',
+        message: 'No se pudo validar tu sesión de administrador. Vuelve a iniciar sesión.',
       });
     } finally {
       setLoading(false);
@@ -186,9 +252,17 @@ export function AdminPanelModal({
   const handleGoogleLogin = async () => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
-    } catch {
-      setAuthError('No se pudo completar el inicio de sesión con Google. Intenta nuevamente.');
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (!isAuthorizedAdminUser(cred.user)) {
+        setProducts([]);
+        setOrders([]);
+        setAuthError(
+          `La cuenta ${cred.user.email ?? ''} no está autorizada. Solo puede ingresar ${ADMIN_EMAIL}.`
+        );
+        await signOut(auth);
+      }
+    } catch (error) {
+      setAuthError(describeAuthError(error));
     }
   };
 
@@ -196,6 +270,8 @@ export function AdminPanelModal({
     setAuthError(null);
     setFeedback(null);
     setEditingForm(null);
+    setConfirmDeleteId(null);
+    setConfirmDeleteOrderId(null);
     setProducts([]);
     setOrders([]);
     await signOut(auth);
@@ -324,6 +400,30 @@ export function AdminPanelModal({
     }
   };
 
+  const handleConfirmDeleteOrder = async (orderId: string) => {
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await deleteOrderAsAdmin(orderId);
+      setOrders((prev) => prev.filter((ord) => ord.id !== orderId));
+      setConfirmDeleteOrderId(null);
+      setFeedback({ type: 'ok', message: 'Pedido eliminado.' });
+    } catch {
+      setFeedback({ type: 'error', message: 'No se pudo eliminar el pedido.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const filteredOrders =
+    orderStatusFilter === 'todos'
+      ? orders
+      : orders.filter((order) => order.status === orderStatusFilter);
+
+  const pendingCount = orders.filter((o) => o.status === 'pendiente').length;
+  const confirmedCount = orders.filter((o) => o.status === 'confirmado').length;
+  const deliveredCount = orders.filter((o) => o.status === 'entregado').length;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
@@ -349,7 +449,9 @@ export function AdminPanelModal({
                 Panel de administración
               </h2>
               <p className="text-xs text-[#475569] dark:text-[#CACACA]">
-                Acceso protegido con autenticación verificada
+                {isAdmin && user?.email
+                  ? `Sesión verificada: ${user.email}`
+                  : `Acceso exclusivo para ${ADMIN_EMAIL}`}
               </p>
             </div>
           </div>
@@ -433,21 +535,6 @@ export function AdminPanelModal({
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab('productos');
-                      setEditingForm(null);
-                    }}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors ${
-                      activeTab === 'productos'
-                        ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
-                        : 'text-[#475569] hover:text-[#0F172A] dark:text-[#CACACA] dark:hover:text-white'
-                    }`}
-                  >
-                    <Package className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Productos ({products.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
                       setActiveTab('pedidos');
                       setEditingForm(null);
                     }}
@@ -459,6 +546,21 @@ export function AdminPanelModal({
                   >
                     <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Pedidos ({orders.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('productos');
+                      setEditingForm(null);
+                    }}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors ${
+                      activeTab === 'productos'
+                        ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
+                        : 'text-[#475569] hover:text-[#0F172A] dark:text-[#CACACA] dark:hover:text-white'
+                    }`}
+                  >
+                    <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Productos ({products.length})</span>
                   </button>
                 </div>
 
@@ -762,64 +864,175 @@ export function AdminPanelModal({
                     ))}
                   </div>
                 )
-              ) : orders.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-black/15 px-6 py-12 text-center text-sm text-[#475569] dark:border-white/15 dark:text-[#CACACA]">
-                  Aún no hay pedidos registrados.
-                </div>
               ) : (
-                <div className="space-y-3">
-                  {orders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/70 p-4 dark:border-white/10 dark:bg-[#0F172A]/70"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold">{order.customerName}</p>
-                          <p className="mt-0.5 text-xs text-[#475569] dark:text-[#CACACA]">
-                            {order.customerEmail} · {order.customerPhone}
-                          </p>
-                          <p className="mt-1 text-xs text-[#475569] dark:text-[#CACACA]">
-                            Entrega: {order.customerAddress}
-                          </p>
-                          {order.notes && (
-                            <p className="mt-1 text-xs italic text-[#475569] dark:text-[#CACACA]">
-                              Nota: {order.notes}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="text-base font-semibold tabular-nums">
-                            {formatPrice(order.totalAmount)}
-                          </span>
-                          <select
-                            aria-label={`Estado del pedido de ${order.customerName}`}
-                            value={order.status}
-                            onChange={(e) => void handleStatusChange(order.id, e.target.value as OrderStatus)}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[order.status]}`}
-                          >
-                            {ORDER_STATUSES.map((status) => (
-                              <option key={status} value={status} className="bg-white text-[#0F172A]">
-                                {STATUS_LABELS[status]}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <ul className="mt-3 space-y-1 border-t border-black/[0.07] pt-2.5 text-xs text-[#475569] dark:border-white/10 dark:text-[#CACACA]">
-                        {order.items.map((item, idx) => (
-                          <li key={`${order.id}-${idx}`} className="flex justify-between">
-                            <span>
-                              {item.quantity} × {item.title} ({item.optionLabel})
-                            </span>
-                            <span className="tabular-nums">{formatPrice(item.price * item.quantity)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                <div className="space-y-4">
+                  {/* Compact summary counters */}
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl border border-black/[0.08] bg-[#F5F5F7]/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-[#0F172A]/70">
+                      <p className="text-[11px] text-[#475569] dark:text-[#CACACA]">Total</p>
+                      <p className="mt-0.5 text-lg font-semibold tabular-nums">{orders.length}</p>
                     </div>
-                  ))}
+                    <div className="rounded-xl border border-[#EAB308]/30 bg-[#FEF9C3]/60 px-3.5 py-2.5 dark:border-[#FDE68A]/25 dark:bg-[#FDE68A]/10">
+                      <p className="text-[11px] text-[#854D0E] dark:text-[#FDE68A]">Pendientes</p>
+                      <p className="mt-0.5 text-lg font-semibold text-[#854D0E] tabular-nums dark:text-[#FDE68A]">
+                        {pendingCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 dark:border-sky-400/25 dark:bg-sky-500/10">
+                      <p className="text-[11px] text-sky-800 dark:text-sky-200">Confirmados</p>
+                      <p className="mt-0.5 text-lg font-semibold text-sky-800 tabular-nums dark:text-sky-200">
+                        {confirmedCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 dark:border-emerald-400/25 dark:bg-emerald-500/10">
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-200">Entregados</p>
+                      <p className="mt-0.5 text-lg font-semibold text-emerald-800 tabular-nums dark:text-emerald-200">
+                        {deliveredCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Status filter pills */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {(['todos', ...ORDER_STATUSES] as const).map((filter) => {
+                      const active = orderStatusFilter === filter;
+                      return (
+                        <button
+                          key={filter}
+                          type="button"
+                          onClick={() => setOrderStatusFilter(filter)}
+                          className={`min-h-[34px] rounded-lg px-3 text-xs whitespace-nowrap transition-colors ${
+                            active
+                              ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
+                              : 'border border-black/[0.08] bg-[#F5F5F7] font-medium text-[#475569] hover:text-[#0F172A] dark:border-white/10 dark:bg-[#0F172A] dark:text-[#CACACA] dark:hover:text-white'
+                          }`}
+                        >
+                          {filter === 'todos' ? 'Todos' : STATUS_LABELS[filter]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {loading ? (
+                    <div className="rounded-2xl border border-dashed border-black/15 px-6 py-12 text-center text-sm text-[#475569] dark:border-white/15 dark:text-[#CACACA]">
+                      Cargando pedidos...
+                    </div>
+                  ) : filteredOrders.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-black/15 px-6 py-12 text-center text-sm text-[#475569] dark:border-white/15 dark:text-[#CACACA]">
+                      {orders.length === 0
+                        ? 'Aún no hay pedidos registrados.'
+                        : 'No hay pedidos en este estado.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredOrders.map((order) => {
+                        const waUrl = buildCustomerWhatsAppUrl(order);
+                        return (
+                          <div
+                            key={order.id}
+                            className="rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/70 p-4 dark:border-white/10 dark:bg-[#0F172A]/70"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-sm font-semibold">{order.customerName}</p>
+                                  <span className="rounded bg-black/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#475569] dark:bg-white/10 dark:text-[#CACACA]">
+                                    #{order.id.slice(0, 6)}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#CACACA]">
+                                  {formatOrderDate(order.createdAtMs)}
+                                </p>
+                                <p className="mt-1.5 text-xs text-[#475569] dark:text-[#CACACA]">
+                                  {order.customerEmail} · {order.customerPhone}
+                                </p>
+                                <p className="mt-1 text-xs text-[#475569] dark:text-[#CACACA]">
+                                  Entrega: {order.customerAddress}
+                                </p>
+                                {order.notes && (
+                                  <p className="mt-1 text-xs italic text-[#475569] dark:text-[#CACACA]">
+                                    Nota: {order.notes}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex flex-col items-end gap-2">
+                                <span className="text-base font-semibold tabular-nums">
+                                  {formatPrice(order.totalAmount)}
+                                </span>
+                                <select
+                                  aria-label={`Estado del pedido de ${order.customerName}`}
+                                  value={order.status}
+                                  onChange={(e) => void handleStatusChange(order.id, e.target.value as OrderStatus)}
+                                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[order.status]}`}
+                                >
+                                  {ORDER_STATUSES.map((status) => (
+                                    <option key={status} value={status} className="bg-white text-[#0F172A]">
+                                      {STATUS_LABELS[status]}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <div className="flex items-center gap-1.5">
+                                  {waUrl && (
+                                    <a
+                                      href={waUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#15803D] px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-[#166534]"
+                                    >
+                                      <WhatsAppIcon className="h-3.5 w-3.5" />
+                                      <span>Responder</span>
+                                    </a>
+                                  )}
+
+                                  {confirmDeleteOrderId === order.id ? (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={submitting}
+                                        onClick={() => void handleConfirmDeleteOrder(order.id)}
+                                        className="inline-flex min-h-[32px] items-center rounded-lg bg-rose-600 px-2.5 text-[11px] font-semibold text-white hover:bg-rose-700"
+                                      >
+                                        Borrar
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteOrderId(null)}
+                                        className="inline-flex min-h-[32px] items-center rounded-lg border border-black/[0.08] bg-white px-2 text-[11px] dark:border-white/10 dark:bg-[#1E293B]"
+                                      >
+                                        No
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteOrderId(order.id)}
+                                      aria-label={`Eliminar pedido de ${order.customerName}`}
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-black/[0.08] bg-white text-rose-700 hover:bg-rose-50 dark:border-white/10 dark:bg-[#1E293B] dark:text-rose-300 dark:hover:bg-rose-500/20"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <ul className="mt-3 space-y-1 border-t border-black/[0.07] pt-2.5 text-xs text-[#475569] dark:border-white/10 dark:text-[#CACACA]">
+                              {order.items.map((item, idx) => (
+                                <li key={`${order.id}-${idx}`} className="flex justify-between">
+                                  <span>
+                                    {item.quantity} × {item.title} ({item.optionLabel})
+                                  </span>
+                                  <span className="tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -4,7 +4,6 @@ import {
   doc,
   getDocs,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -402,17 +401,19 @@ export async function submitCustomerOrder(
 }
 
 /**
- * Admin-only: fetches private customer orders bounded by limit.
+ * Admin-only: fetches private customer orders bounded by limit and sorted newest-first in memory
+ * so no Firestore composite/single-field index error or missing timestamp can hide orders.
  */
 export async function fetchOrdersForAdmin(): Promise<CustomerOrderRecord[]> {
-  if (!isAuthorizedAdminUser(auth.currentUser)) {
+  const user = auth.currentUser;
+  if (!isAuthorizedAdminUser(user)) {
     throw new Error('Acceso denegado: los pedidos solo son visibles para el administrador.');
   }
   const path = 'orders';
   try {
-    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
+    const q = query(collection(db, path), limit(100));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((docSnap) => {
+    const records = snapshot.docs.map((docSnap) => {
       const d = docSnap.data() as Record<string, unknown>;
       const itemsRaw = Array.isArray(d.items) ? d.items : [];
       const items: OrderLineRecord[] = itemsRaw
@@ -445,6 +446,7 @@ export async function fetchOrdersForAdmin(): Promise<CustomerOrderRecord[]> {
         createdAtMs: timestampToMs(d.createdAt),
       };
     });
+    return records.sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -465,5 +467,20 @@ export async function updateOrderStatusAsAdmin(orderId: string, status: OrderSta
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/**
+ * Admin-only: permanently deletes an order document.
+ */
+export async function deleteOrderAsAdmin(orderId: string): Promise<void> {
+  if (!isAuthorizedAdminUser(auth.currentUser)) {
+    throw new Error('Acceso denegado: solo el administrador puede eliminar pedidos.');
+  }
+  const path = `orders/${orderId}`;
+  try {
+    await deleteDoc(doc(db, 'orders', orderId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

@@ -10,6 +10,7 @@ interface LegalModalProps {
   activeTab: LegalTab | null;
   onChangeTab: (tab: LegalTab) => void;
   onClose: () => void;
+  onManageCookies?: () => void;
   bagItems: {
     title: string;
     optionLabel: string;
@@ -22,6 +23,7 @@ export function LegalModal({
   activeTab,
   onChangeTab,
   onClose,
+  onManageCookies,
   bagItems,
 }: LegalModalProps) {
   useEffect(() => {
@@ -127,17 +129,13 @@ export function LegalModal({
                 .
               </p>
               <p>
-                <strong className="text-[#0F172A] dark:text-white">Datos que recopilamos y finalidad:</strong>{' '}
-                Al navegar por el catálogo no te pedimos datos personales. Solo si envías voluntariamente el formulario de pedido recopilamos nombre, correo electrónico, teléfono, dirección o punto de entrega y notas opcionales, con la única finalidad de gestionar, confirmar y entregar tu pedido. No vendemos datos ni enviamos publicidad.
-              </p>
-              <p>
-                <strong className="text-[#0F172A] dark:text-white">Base legal y conservación:</strong>{' '}
-                Tratamos estos datos porque tú los facilitas al solicitar un pedido (ejecución de la solicitud y consentimiento). Se conservan únicamente durante el tiempo necesario para gestionar la entrega, atender incidencias o cumplir obligaciones aplicables.
+                <strong className="text-[#0F172A] dark:text-white">Datos que recopilamos:</strong>{' '}
+                Esta página no tiene registro de cuentas ni formularios de captura de datos para visitantes. No recopilamos nombres, correos, teléfonos ni direcciones desde el navegador, ni vendemos información ni enviamos publicidad.
               </p>
               <p>
                 <strong className="text-[#0F172A] dark:text-white">Proveedores externos:</strong>{' '}
-                El almacenamiento y la seguridad de la plataforma operan con{' '}
-                <strong className="text-[#0F172A] dark:text-white">Firebase / Google Cloud</strong>. Los pedidos son privados y solo el administrador autorizado puede leerlos. Las tipografías se sirven de forma local desde la propia aplicación (sin conexiones a Google Fonts). Si decides pulsar los enlaces de WhatsApp o llamada al{' '}
+                El catálogo y el acceso privado de administración operan con{' '}
+                <strong className="text-[#0F172A] dark:text-white">Firebase / Google Cloud</strong>. Las tipografías se sirven de forma local desde la propia aplicación (sin conexiones a Google Fonts). Si decides pulsar los enlaces de WhatsApp o llamada al{' '}
                 <a
                   href={buildBagWhatsAppUrl(bagItems)}
                   target="_blank"
@@ -150,7 +148,7 @@ export function LegalModal({
               </p>
               <p>
                 <strong className="text-[#0F172A] dark:text-white">Tus derechos:</strong>{' '}
-                Puedes solicitar en cualquier momento acceder, corregir o eliminar los datos de tu pedido escribiendo a{' '}
+                Si deseas consultar, corregir o eliminar cualquier dato relacionado con una comunicación previa, escribe a{' '}
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
@@ -175,12 +173,14 @@ export function LegalModal({
                 Esta página <strong className="text-[#0F172A] dark:text-white">no utiliza cookies publicitarias, analítica de terceros ni rastreadores</strong>.
               </p>
               <p>
-                Solo emplea almacenamiento técnico estrictamente necesario en tu navegador:
+                Solo emplea almacenamiento local en tu navegador según tu elección:
               </p>
               <ul className="list-disc space-y-2 pl-5">
                 <li>
-                  <code className="rounded bg-[#F5F5F7] px-1.5 py-0.5 text-[#0F172A] dark:bg-[#0F172A] dark:text-white">localStorage</code>{' '}
-                  para recordar los productos que añades a la bolsa mientras navegas (sin datos personales).
+                  <strong className="text-[#0F172A] dark:text-white">Esencial:</strong> guarda tu decisión de consentimiento de cookies para no volver a mostrarte el aviso en cada visita.
+                </li>
+                <li>
+                  <strong className="text-[#0F172A] dark:text-white">Preferencia (si aceptas):</strong> recuerda en <code className="rounded bg-[#F5F5F7] px-1.5 py-0.5 text-[#0F172A] dark:bg-[#0F172A] dark:text-white">localStorage</code> los productos que añades a la bolsa mientras navegas (sin datos personales). Si eliges <em>Solo esenciales</em>, la bolsa funciona solo durante la sesión actual.
                 </li>
                 <li>
                   Almacenamiento de sesión de <strong className="text-[#0F172A] dark:text-white">Firebase Authentication</strong>{' '}
@@ -190,9 +190,18 @@ export function LegalModal({
               <p>
                 Las tipografías están alojadas localmente dentro de la propia aplicación, por lo que no se realizan conexiones externas a Google Fonts ni se envía tu IP a servidores de fuentes de terceros.
               </p>
-              <p>
-                Puedes limpiar o bloquear este almacenamiento desde la configuración de tu navegador en cualquier momento. Si en el futuro se activan cookies opcionales o analítica, se actualizará esta política y se pedirá consentimiento previo.
-              </p>
+              {onManageCookies && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onManageCookies();
+                  }}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#EAB308]/35 bg-[#FDE68A] px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#FCD34D] dark:border-transparent"
+                >
+                  Cambiar preferencia de cookies
+                </button>
+              )}
             </div>
           )}
 

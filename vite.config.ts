@@ -40,6 +40,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // Allow preview hosts when running behind AI Studio / Cloud Run proxy.
+      allowedHosts: ['.run.app', '.googleusercontent.com', 'localhost', '127.0.0.1'],
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

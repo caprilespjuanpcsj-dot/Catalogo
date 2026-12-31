@@ -29,6 +29,7 @@ import { BagDrawer, type BagLineItem } from './components/BagDrawer';
 import { WhatsAppIcon } from './components/WhatsAppIcon';
 import { LegalModal, type LegalTab } from './components/LegalModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
+import { CookieBanner, type CookieConsentState } from './components/CookieBanner';
 import { trackEvent } from './utils/analytics';
 import { sanitizeImageUrl, sanitizeText } from './utils/validation';
 import { auth, testConnection } from './lib/firebase';
@@ -39,6 +40,7 @@ import {
 } from './lib/catalogService';
 
 const BAG_STORAGE_KEY = 'minimal_catalog_bag_v3';
+const COOKIE_CONSENT_KEY = 'catalog_cookie_consent_v1';
 const BASE_TITLE = 'Catálogo';
 
 type FilterValue = string;
@@ -59,7 +61,31 @@ function MinimalMark() {
   );
 }
 
-function loadInitialBag(): BagLineItem[] {
+function loadInitialCookieConsent(): CookieConsentState | null {
+  try {
+    const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.necessary === true &&
+      typeof parsed.preferences === 'boolean' &&
+      typeof parsed.updatedAt === 'string'
+    ) {
+      return {
+        necessary: true,
+        preferences: parsed.preferences,
+        updatedAt: parsed.updatedAt,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function loadInitialBag(allowPersistence: boolean): BagLineItem[] {
+  if (!allowPersistence) return [];
   try {
     const raw = window.localStorage.getItem(BAG_STORAGE_KEY);
     if (!raw) return [];
@@ -117,7 +143,15 @@ export default function App() {
   const [detailProduct, setDetailProduct] = useState<ProductItem | null>(null);
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
-  const [bagItems, setBagItems] = useState<BagLineItem[]>(loadInitialBag);
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(
+    loadInitialCookieConsent
+  );
+  const [isCookieBannerOpen, setIsCookieBannerOpen] = useState<boolean>(
+    () => loadInitialCookieConsent() === null
+  );
+  const [bagItems, setBagItems] = useState<BagLineItem[]>(() =>
+    loadInitialBag(loadInitialCookieConsent()?.preferences === true)
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bagBumpKey, setBagBumpKey] = useState(0);
 
@@ -203,11 +237,40 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bagItems));
+      if (cookieConsent?.preferences === true) {
+        window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bagItems));
+      } else if (cookieConsent !== null && !cookieConsent.preferences) {
+        window.localStorage.removeItem(BAG_STORAGE_KEY);
+      }
     } catch {
       // Ignore storage quota errors
     }
-  }, [bagItems]);
+  }, [bagItems, cookieConsent]);
+
+  const handleSaveCookieConsent = (preferences: boolean) => {
+    const next: CookieConsentState = {
+      necessary: true,
+      preferences,
+      updatedAt: new Date().toISOString(),
+    };
+    setCookieConsent(next);
+    setIsCookieBannerOpen(false);
+    try {
+      window.localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify(next));
+      if (!preferences) {
+        window.localStorage.removeItem(BAG_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bagItems));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+    showToast(
+      preferences
+        ? 'Preferencias guardadas: tu bolsa se recordará'
+        : 'Solo almacenamiento esencial activado'
+    );
+  };
 
   useEffect(() => {
     const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
@@ -1038,12 +1101,10 @@ export default function App() {
       <BagDrawer
         isOpen={isBagOpen}
         items={bagItems}
-        catalogProducts={products}
         onClose={() => setIsBagOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearBag={handleClearBag}
-        onOpenPrivacy={() => setLegalTab('privacidad')}
       />
 
       {/* Persistent Bottom Live Bag Tracker (visible while scrolling on PC & Phone) */}
@@ -1163,6 +1224,22 @@ export default function App() {
         onChangeTab={setLegalTab}
         onClose={() => setLegalTab(null)}
         bagItems={bagItems}
+        onManageCookies={() => {
+          setLegalTab(null);
+          setIsCookieBannerOpen(true);
+        }}
+      />
+
+      {/* Cookie & Storage Consent Banner */}
+      <CookieBanner
+        isOpen={
+          isCookieBannerOpen && !isBagOpen && !detailProduct && !legalTab && !isAdminOpen
+        }
+        canClose={cookieConsent !== null}
+        onAcceptAll={() => handleSaveCookieConsent(true)}
+        onEssentialOnly={() => handleSaveCookieConsent(false)}
+        onOpenPolicy={() => setLegalTab('cookies')}
+        onClose={() => setIsCookieBannerOpen(false)}
       />
 
       {/* Protected Admin Panel */}
