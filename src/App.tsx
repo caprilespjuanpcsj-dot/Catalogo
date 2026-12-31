@@ -949,6 +949,13 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setLegalTab('devoluciones')}
+              className="whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
+            >
+              Devoluciones
+            </button>
+            <button
+              type="button"
               onClick={() => setIsAdminOpen(true)}
               className="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none dark:hover:text-white"
             >

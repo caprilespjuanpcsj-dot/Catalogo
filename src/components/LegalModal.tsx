@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { WHATSAPP_DISPLAY, buildBagWhatsAppUrl } from '../data/products';
 
-const CONTACT_EMAIL = 'caprilespjuanp.csj@gmail.com';
+const CONTACT_EMAIL = 'jpcapristore@gmail.com';
 
-export type LegalTab = 'privacidad' | 'cookies' | 'condiciones';
+export type LegalTab = 'privacidad' | 'cookies' | 'condiciones' | 'devoluciones';
 
 interface LegalModalProps {
   activeTab: LegalTab | null;
@@ -96,6 +96,17 @@ export function LegalModal({
               }`}
             >
               Condiciones
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTab('devoluciones')}
+              className={`min-h-[36px] rounded-md px-3 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#FDE68A] focus-visible:outline-none ${
+                activeTab === 'devoluciones'
+                  ? 'border border-[#EAB308]/35 bg-[#FDE68A] font-semibold text-[#0F172A] dark:border-transparent'
+                  : 'font-medium text-[#475569] hover:text-[#0F172A] dark:text-[#CACACA] dark:hover:text-white'
+              }`}
+            >
+              Devoluciones
             </button>
           </div>
 
@@ -220,7 +231,15 @@ export function LegalModal({
                 Esta web no realiza cobros automáticos ni solicita datos bancarios o de tarjetas. La disponibilidad, el método de pago y el punto o modalidad de entrega se confirman antes de pagar mediante WhatsApp o contacto directo.
               </p>
               <p>
-                Los productos se entregan sellados y conforme a las fotos reales publicadas. Para cambios, revisiones, devoluciones o consultas sobre un pedido, escríbenos por WhatsApp o llama al{' '}
+                Los productos se entregan sellados y conforme a las fotos reales publicadas. Todas nuestras ventas son finales; consulta los detalles completos en la{' '}
+                <button
+                  type="button"
+                  onClick={() => onChangeTab('devoluciones')}
+                  className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                >
+                  Política de Devoluciones y Garantías
+                </button>
+                . Para consultas antes de comprar, escríbenos por WhatsApp o llama al{' '}
                 <a
                   href={buildBagWhatsAppUrl(bagItems)}
                   target="_blank"
@@ -238,6 +257,62 @@ export function LegalModal({
                 </a>
                 .
               </p>
+            </div>
+          )}
+
+          {activeTab === 'devoluciones' && (
+            <div className="space-y-4">
+              <h2
+                id="legal-modal-title"
+                className="text-xl font-semibold tracking-tight text-[#0F172A] dark:text-white"
+              >
+                Política de Devoluciones y Garantías (Venta Final)
+              </h2>
+              <p>
+                Todos los productos son revisados cuidadosamente antes de ser despachados para asegurar su correcto estado. Por esta razón,{' '}
+                <strong className="text-[#0F172A] dark:text-white">todas nuestras ventas son finales</strong>: no ofrecemos cambios, devoluciones, reembolsos de dinero ni garantía posterior a la entrega.
+              </p>
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                  Antes de comprar
+                </h3>
+                <p>
+                  Te recomendamos leer detalladamente la descripción, medidas y especificaciones de cada producto. Si tienes alguna duda, contáctanos a través de WhatsApp al{' '}
+                  <a
+                    href={buildBagWhatsAppUrl(bagItems)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                  >
+                    {WHATSAPP_DISPLAY}
+                  </a>{' '}
+                  o al correo{' '}
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="font-medium text-[#A16207] underline underline-offset-4 hover:opacity-80 dark:text-[#FDE68A] dark:hover:text-white"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>{' '}
+                  antes de realizar tu pago; con gusto te asesoraremos para que estés 100% seguro de tu compra.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                  Excepciones por error de despacho o defecto de origen
+                </h3>
+                <p>
+                  Únicamente se evaluarán reclamos en caso de recibir un artículo equivocado o con un defecto de fábrica visible al momento de recibirlo. Para procesar este reporte, debes comunicarte con nosotros en un plazo máximo de{' '}
+                  <strong className="text-[#0F172A] dark:text-white">24 horas</strong> luego de recibir el paquete, enviando tu número de pedido junto con fotografías o video claro del producto y su empaque. Pasado este tiempo, no se aceptarán reclamos.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                  Envíos y encomiendas
+                </h3>
+                <p>
+                  Una vez que el pedido es entregado a la empresa de transporte y se te envía el comprobante o número de guía, la responsabilidad del traslado recae exclusivamente en la agencia de envíos. No nos hacemos responsables por retrasos, extravíos o daños ocurridos durante el transporte.
+                </p>
+              </div>
             </div>
           )}
         </div>
