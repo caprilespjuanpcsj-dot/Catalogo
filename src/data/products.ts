@@ -55,6 +55,26 @@ export function formatPrice(amount: number): string {
   return `$${amount}`;
 }
 
+export interface ProductHighlight {
+  label: string;
+  tone: 'featured' | 'limited';
+}
+
+const PRODUCT_HIGHLIGHTS: Record<string, ProductHighlight> = {
+  'airpods-pro-3': {
+    label: 'Producto estrella',
+    tone: 'featured',
+  },
+  'wallet-magsafe': {
+    label: 'Pocas unidades',
+    tone: 'limited',
+  },
+};
+
+export function getProductHighlight(productId: string): ProductHighlight | null {
+  return PRODUCT_HIGHLIGHTS[productId] ?? null;
+}
+
 export function buildWhatsAppUrl(message: string): string {
   const cleanNumber = WHATSAPP_NUMBER.replace(/\D/g, '');
   const encodedText = encodeURIComponent(message);
@@ -101,12 +121,12 @@ export const HERO_SHOWCASE: {
     productId: 'airpods-pro-3',
     title: 'AirPods Pro 3',
     price: 20,
-    src: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
-    alt: 'AirPods Pro 3 en caja totalmente sellada',
-    fit: 'contain',
-    bgClass: 'bg-[#FAFAFB]',
-    hoverSrc: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
-    hoverAlt: 'Foto real de caja sellada de AirPods Pro 3 en mano',
+    src: '/assets/aistudio/photo_2026-12-25_02-15-06_1eabde5f.jpg',
+    alt: 'Frente de la caja sellada de AirPods Pro 3',
+    fit: 'cover',
+    bgClass: 'bg-[#2C2C2E]',
+    hoverSrc: '/assets/aistudio/photo_2026-12-25_02-15-07_e5d0978e.jpg',
+    hoverAlt: 'Reverso de la caja sellada de AirPods Pro 3',
     hoverFit: 'cover',
   },
   {
@@ -129,8 +149,8 @@ export const HERO_SHOWCASE: {
     alt: 'Cable USB-C a Lightning de 1 metro en caja con cable blanco',
     fit: 'contain',
     bgClass: 'bg-[#FFFFFF]',
-    hoverSrc: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
-    hoverAlt: 'Caja sellada del cable USB-C a Lightning de 1 m',
+    hoverSrc: '/assets/aistudio/_______Type-C_-_Lightning_a0062153.jpg',
+    hoverAlt: 'Cajas selladas de cable USB-C a Lightning de 1 m',
     hoverFit: 'cover',
   },
   {
@@ -150,6 +170,9 @@ export const HERO_SHOWCASE: {
     alt: 'Adaptador de corriente USB-C de 20W en caja sellada',
     fit: 'contain',
     bgClass: 'bg-[#F2F2F2]',
+    hoverSrc: '/assets/images/adaptador_20w_enhanced.jpg',
+    hoverAlt: 'Adaptador USB-C de 20W fuera de caja sobre su empaque',
+    hoverFit: 'contain',
   },
 ];
 
@@ -163,36 +186,30 @@ export const PRODUCTS: ProductItem[] = [
     summary: 'Sonido de alta calidad con kit de gomitas incluido y caja totalmente sellada.',
     description:
       'Audífonos inalámbricos en empaque totalmente sellado, certificados y listos para estrenar. Incluyen kit de gomitas en varios tamaños para un ajuste cómodo y cancelación de ruido efectiva.',
-    primaryImage: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
-    primaryFit: 'contain',
-    primaryBgClass: 'bg-[#FAFAFB]',
-    hoverImage: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+    primaryImage: '/assets/aistudio/photo_2026-12-25_02-15-06_1eabde5f.jpg',
+    primaryFit: 'cover',
+    primaryBgClass: 'bg-[#2C2C2E]',
+    hoverImage: '/assets/aistudio/photo_2026-12-25_02-15-07_e5d0978e.jpg',
     hoverFit: 'cover',
-    hoverBgClass: 'bg-[#141416]',
-    editorialImage: '/assets/aistudio/photo_2026-12-18_12-12-17_b6e4ad9e.jpg',
-    editorialFit: 'contain',
-    editorialBgClass: 'bg-[#ECEEF0]',
-    editorialHoverImage: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
+    hoverBgClass: 'bg-[#2C2C2E]',
+    editorialImage: '/assets/aistudio/photo_2026-12-25_02-15-06_1eabde5f.jpg',
+    editorialFit: 'cover',
+    editorialBgClass: 'bg-[#2C2C2E]',
+    editorialHoverImage: '/assets/aistudio/photo_2026-12-25_02-15-07_e5d0978e.jpg',
     editorialHoverFit: 'cover',
-    editorialHoverBgClass: 'bg-[#141416]',
+    editorialHoverBgClass: 'bg-[#2C2C2E]',
     gallery: [
       {
-        src: '/assets/aistudio/photo_2026-12-18_12-12-23_1eafc340.jpg',
-        alt: 'Caja sellada de AirPods Pro 3',
-        fit: 'contain',
-        bgClass: 'bg-[#FAFAFB]',
-      },
-      {
-        src: '/assets/aistudio/photo_2026-12-25_02-15-06__2__0475667b.jpg',
-        alt: 'Foto real en mano de la caja sellada de AirPods Pro 3',
+        src: '/assets/aistudio/photo_2026-12-25_02-15-06_1eabde5f.jpg',
+        alt: 'Frente de la caja sellada de AirPods Pro 3',
         fit: 'cover',
-        bgClass: 'bg-[#141416]',
+        bgClass: 'bg-[#2C2C2E]',
       },
       {
-        src: '/assets/aistudio/photo_2026-12-18_12-12-17_b6e4ad9e.jpg',
-        alt: 'AirPods Pro 3 con estuche de carga, kit de gomitas S, M y L y caja sellada',
-        fit: 'contain',
-        bgClass: 'bg-[#ECEEF0]',
+        src: '/assets/aistudio/photo_2026-12-25_02-15-07_e5d0978e.jpg',
+        alt: 'Reverso de la caja sellada de AirPods Pro 3 con precintos',
+        fit: 'cover',
+        bgClass: 'bg-[#2C2C2E]',
       },
     ],
     options: [
@@ -283,12 +300,12 @@ export const PRODUCTS: ProductItem[] = [
       '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
     primaryFit: 'contain',
     primaryBgClass: 'bg-[#FFFFFF]',
-    hoverImage: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+    hoverImage: '/assets/aistudio/_______Type-C_-_Lightning_a0062153.jpg',
     hoverFit: 'cover',
-    hoverBgClass: 'bg-[#EAE6E0]',
-    editorialImage: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
+    hoverBgClass: 'bg-[#2C2C2E]',
+    editorialImage: '/assets/aistudio/_______Type-C_-_Lightning_a0062153.jpg',
     editorialFit: 'cover',
-    editorialBgClass: 'bg-[#EAE6E0]',
+    editorialBgClass: 'bg-[#2C2C2E]',
     editorialHoverImage:
       '/assets/aistudio/Cabo_Para_iPhone_Tipo_C_Lightning_1m_USB-C_Tipo_C_de_Carregamento_Turbo_20W_6e49af25.jpg',
     editorialHoverFit: 'contain',
@@ -301,10 +318,10 @@ export const PRODUCTS: ProductItem[] = [
         bgClass: 'bg-[#FFFFFF]',
       },
       {
-        src: '/assets/aistudio/Apple_USB-C_to_Lightning_Cable___White_89cb030f.jpg',
-        alt: 'Caja sellada del cable USB-C a Lightning de 1 m',
+        src: '/assets/aistudio/_______Type-C_-_Lightning_a0062153.jpg',
+        alt: 'Cajas selladas de cable USB-C a Lightning de 1 m',
         fit: 'cover',
-        bgClass: 'bg-[#EAE6E0]',
+        bgClass: 'bg-[#2C2C2E]',
       },
     ],
     options: [
@@ -387,15 +404,27 @@ export const PRODUCTS: ProductItem[] = [
     primaryImage: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
     primaryFit: 'contain',
     primaryBgClass: 'bg-[#F2F2F2]',
+    hoverImage: '/assets/images/adaptador_20w_enhanced.jpg',
+    hoverFit: 'contain',
+    hoverBgClass: 'bg-[#F5F5F4]',
     editorialImage: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
     editorialFit: 'contain',
     editorialBgClass: 'bg-[#F2F2F2]',
+    editorialHoverImage: '/assets/images/adaptador_20w_enhanced.jpg',
+    editorialHoverFit: 'contain',
+    editorialHoverBgClass: 'bg-[#F5F5F4]',
     gallery: [
       {
         src: '/assets/aistudio/a3311366-3103-4823-aa01-5082d8dba66c_080d7feb.jpeg',
         alt: 'Adaptador de corriente USB-C de 20W blanco en caja sellada',
         fit: 'contain',
         bgClass: 'bg-[#F2F2F2]',
+      },
+      {
+        src: '/assets/images/adaptador_20w_enhanced.jpg',
+        alt: 'Adaptador USB-C de 20W sobre su caja mostrando puerto USB-C y enchufe',
+        fit: 'contain',
+        bgClass: 'bg-[#F5F5F4]',
       },
     ],
     options: [

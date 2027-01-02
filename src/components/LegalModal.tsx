@@ -228,7 +228,7 @@ export function LegalModal({
                 Todos nuestros precios están expresados en dólares estadounidenses (USD) y son calculados a la tasa BCV del día. Pueden actualizarse antes de confirmar un pedido.
               </p>
               <p>
-                Esta web no realiza cobros automáticos ni solicita datos bancarios o de tarjetas. La disponibilidad, el método de pago y el punto o modalidad de entrega se confirman antes de pagar mediante WhatsApp o contacto directo.
+                Estamos ubicados en Maracay, Edo. Aragua, y realizamos envíos nacionales. Esta web no realiza cobros automáticos ni solicita datos bancarios o de tarjetas. La disponibilidad, el método de pago y el punto o modalidad de entrega se confirman antes de pagar mediante WhatsApp o contacto directo.
               </p>
               <p>
                 Los productos se entregan sellados y conforme a las fotos reales publicadas. Todas nuestras ventas son finales; consulta los detalles completos en la{' '}

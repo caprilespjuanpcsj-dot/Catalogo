@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import {
   formatPrice,
+  getProductHighlight,
   type ProductItem,
   type ProductOption,
 } from '../data/products';
@@ -146,7 +147,29 @@ export function ProductDetailSheet({
           {/* Details & action column */}
           <div className="flex flex-col justify-between p-6 md:col-span-5 md:overflow-y-auto md:p-8">
             <div>
-              <p className="text-xs text-[#475569] dark:text-[#CACACA]">{product.subtitleMeta}</p>
+              <p className="text-xs text-[#475569] dark:text-[#CACACA]">
+                {(() => {
+                  const highlight = getProductHighlight(product.id);
+                  if (!highlight) return product.subtitleMeta;
+                  return (
+                    <>
+                      <span
+                        className={
+                          highlight.tone === 'featured'
+                            ? 'font-semibold text-[#A16207] dark:text-[#FDE68A]'
+                            : 'font-semibold text-[#C2410C] dark:text-[#FDBA74]'
+                        }
+                      >
+                        {highlight.label}
+                      </span>
+                      <span aria-hidden="true" className="mx-1.5 text-black/25 dark:text-white/30">
+                        ·
+                      </span>
+                      <span>{product.subtitleMeta}</span>
+                    </>
+                  );
+                })()}
+              </p>
               <div className="mt-2 flex items-baseline justify-between gap-4">
                 <h2
                   id="detail-title"

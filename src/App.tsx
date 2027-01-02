@@ -19,6 +19,7 @@ import {
   WHATSAPP_NUMBER,
   buildBagWhatsAppUrl,
   formatPrice,
+  getProductHighlight,
   type ProductItem,
   type ProductOption,
 } from './data/products';
@@ -498,6 +499,9 @@ export default function App() {
           <div className="mx-auto max-w-7xl">
             <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end md:gap-12">
               <div className="max-w-2xl">
+                <p className="mb-2 text-xs text-[#475569] dark:text-[#CACACA]">
+                  Maracay, Edo. Aragua · Envíos nacionales
+                </p>
                 <h1
                   className="text-balance font-semibold tracking-[-0.03em] text-[#0F172A] dark:text-white"
                   style={{ fontSize: 'clamp(2.25rem, 4.5vw, 3.75rem)', lineHeight: 1.06 }}
@@ -529,7 +533,9 @@ export default function App() {
 
             {/* Real 5-product photographic showcase */}
             <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 md:mt-12 lg:grid-cols-5 lg:gap-4">
-              {heroShowcase.map((item, index) => (
+              {heroShowcase.map((item, index) => {
+                const highlight = getProductHighlight(item.productId);
+                return (
                 <a
                   key={item.productId}
                   href={`#${item.productId}`}
@@ -570,6 +576,17 @@ export default function App() {
                         />
                       </div>
                     )}
+                    {highlight && (
+                      <span
+                        className={`pointer-events-none absolute top-2 left-2 z-10 rounded-md border px-2 py-0.5 text-[10px] leading-tight font-semibold whitespace-nowrap shadow-xs ${
+                          highlight.tone === 'featured'
+                            ? 'border-[#EAB308]/40 bg-[#FDE68A] text-[#0F172A]'
+                            : 'border-white/15 bg-[#0F172A]/90 text-[#FDBA74] backdrop-blur-sm'
+                        }`}
+                      >
+                        {highlight.label}
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-col items-center justify-center gap-0.5 border-t border-black/[0.06] bg-white px-2.5 py-2.5 text-center sm:flex-row sm:justify-between sm:px-4 sm:py-3 dark:border-white/[0.08] dark:bg-[#1E293B]">
                     <span className="block truncate text-[11px] font-medium text-[#0F172A] sm:text-xs dark:text-white">
@@ -580,20 +597,21 @@ export default function App() {
                     </span>
                   </div>
                 </a>
-              ))}
+                );
+              })}
             </div>
 
             {/* Quiet unboxed trust strip */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-black/[0.07] pt-6 text-xs text-[#475569] sm:justify-between md:mt-10 md:text-[13px] dark:border-white/[0.08] dark:text-[#CACACA]">
-              <span>Productos sellados</span>
+              <span>Maracay, Edo. Aragua</span>
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
-              <span>Fotos reales</span>
+              <span>Envíos nacionales</span>
+              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
+              <span>Productos sellados</span>
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Precios a tasa BCV del día</span>
               <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
               <span>Atención por WhatsApp</span>
-              <span aria-hidden="true" className="hidden text-black/20 sm:inline dark:text-white/25">·</span>
-              <span>Confirmación antes de pagar</span>
             </div>
           </div>
         </section>
@@ -688,7 +706,29 @@ export default function App() {
                     />
 
                     <div className="mt-5 flex flex-1 flex-col">
-                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">{product.subtitleMeta}</p>
+                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">
+                        {(() => {
+                          const highlight = getProductHighlight(product.id);
+                          if (!highlight) return product.subtitleMeta;
+                          return (
+                            <>
+                              <span
+                                className={
+                                  highlight.tone === 'featured'
+                                    ? 'font-semibold text-[#A16207] dark:text-[#FDE68A]'
+                                    : 'font-semibold text-[#C2410C] dark:text-[#FDBA74]'
+                                }
+                              >
+                                {highlight.label}
+                              </span>
+                              <span aria-hidden="true" className="mx-1.5 text-black/25 dark:text-white/30">
+                                ·
+                              </span>
+                              <span>{product.subtitleMeta}</span>
+                            </>
+                          );
+                        })()}
+                      </p>
                       <div className="mt-1.5 flex items-baseline justify-between gap-3">
                         <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#0F172A] dark:text-white">
                           {product.title}
@@ -786,7 +826,29 @@ export default function App() {
                     }`}
                   >
                     <div>
-                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">{product.subtitleMeta}</p>
+                      <p className="text-xs text-[#475569] dark:text-[#CACACA]">
+                        {(() => {
+                          const highlight = getProductHighlight(product.id);
+                          if (!highlight) return product.subtitleMeta;
+                          return (
+                            <>
+                              <span
+                                className={
+                                  highlight.tone === 'featured'
+                                    ? 'font-semibold text-[#A16207] dark:text-[#FDE68A]'
+                                    : 'font-semibold text-[#C2410C] dark:text-[#FDBA74]'
+                                }
+                              >
+                                {highlight.label}
+                              </span>
+                              <span aria-hidden="true" className="mx-1.5 text-black/25 dark:text-white/30">
+                                ·
+                              </span>
+                              <span>{product.subtitleMeta}</span>
+                            </>
+                          );
+                        })()}
+                      </p>
                       <div className="mt-2 flex items-baseline justify-between gap-4">
                         <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[#0F172A] md:text-[2.25rem] md:leading-[1.12] dark:text-white">
                           {product.title}
@@ -989,6 +1051,9 @@ export default function App() {
               <ArrowUp className="h-3.5 w-3.5 stroke-[1.8]" aria-hidden="true" />
             </a>
           </div>
+        </div>
+        <div className="mx-auto mt-6 max-w-7xl border-t border-black/[0.06] pt-5 text-xs text-[#475569] dark:border-white/[0.07] dark:text-[#CACACA]">
+          Maracay, Edo. Aragua · Envíos nacionales
         </div>
       </footer>
 
